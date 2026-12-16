@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Filebench</title>
+<meta name="claude:search" content="Filebench is a free set of about 80 file tools that run entirely in the browser: compress, convert, trim and merge video and audio, edit, sign and protect PDFs, resize and redact images, plus developer and text utilities. You drop files in, set options and save the results, and nothing is uploaded. It looks like a steel-grey control panel with a red accent, a tool sidebar and a command search, like an offline alternative to online converters or an all-in-one utility app.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["overlay", "full-access", "menu-bar"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <button id="menu" class="icon" aria-label="Show tools">☰</button>
+  <a href="#" class="brand" id="brand"><span class="mark" aria-hidden="true"></span>Filebench</a>
+  <button id="find" class="find"><span>Search tools</span><kbd>Ctrl K</kbd></button>
+  <button id="shelfbtn" class="ghost" hidden title="Shrink to a small always-on-top drop target">Drop shelf</button>
+  <button id="install" class="ghost" hidden>Install app</button>
+</header>
+<div class="shell">
+  <nav id="side" class="side" aria-label="Tools"></nav>
+  <main id="main"><p class="boot">Loading Filebench…</p></main>
+</div>
+<div id="pal" class="pal" hidden>
+  <div class="palbox" role="dialog" aria-label="Find a tool">
+    <input id="palq" placeholder="Type a tool or a task, e.g. shrink video" autocomplete="off" aria-label="Find a tool">
+    <ul id="pall"></ul>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="core.js"></script>
+<script src="t-media.js"></script>
+<script src="t-image.js"></script>
+<script src="t-pdf.js"></script>
+<script src="t-text.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
