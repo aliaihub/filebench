@@ -1,24 +1,27 @@
 // Filebench core: tool registry, library loader, saving, and shared media helpers.
 window.FB = (() => {
   const tools = [];
-  const CDN = {
-    pdflib: ['https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js'],
-    pdfjs: ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
-            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'],
-    zip: ['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'],
-    mp3: ['https://cdn.jsdelivr.net/npm/@breezystack/lamejs@1.2.7/dist/lamejs.iife.js'],
-    qr: ['https://cdn.jsdelivr.net/npm/qrcode-generator@1.5.2/qrcode.js'],
+  // Helper libraries ship with the app in lib/ (pinned copies of these exact CDN builds).
+  // The CDN copy is only a fallback, for a build of the app that lacks the lib folder.
+  const JD = 'https://cdn.jsdelivr.net/npm/', CF = 'https://cdnjs.cloudflare.com/ajax/libs/';
+  const LIBS = {
+    pdflib: [['lib/pdf-lib.min.js', JD + '@cantoo/pdf-lib@2.11.1/dist/pdf-lib.min.js']],
+    pdfjs: [['lib/pdf.min.js', CF + 'pdf.js/3.11.174/pdf.min.js'], ['lib/pdf.worker.min.js', CF + 'pdf.js/3.11.174/pdf.worker.min.js']],
+    zip: [['lib/jszip.min.js', CF + 'jszip/3.10.1/jszip.min.js']],
+    mp3: [['lib/lamejs.iife.js', JD + '@breezystack/lamejs@1.2.7/dist/lamejs.iife.js']],
+    qr: [['lib/qrcode.js', JD + 'qrcode-generator@1.5.2/qrcode.js']],
   };
-  const MB_URL = 'https://cdn.jsdelivr.net/npm/mediabunny@1.66.4/dist/bundles/mediabunny.min.mjs';
+  const MB = ['lib/mediabunny.min.mjs', JD + 'mediabunny@1.66.4/dist/bundles/mediabunny.min.mjs'];
   const loaded = {};
   const script = src => new Promise((ok, no) => {
     const s = document.createElement('script');
-    s.src = src; s.onload = ok; s.onerror = () => no(new Error('Could not load a helper library. Check your connection and try again.'));
+    s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('Could not load a helper library. Check your connection and try again.')); };
     document.head.appendChild(s);
   });
+  const either = async (urls, load) => { let err; for (const u of urls) { try { return await load(u); } catch (e) { err = e; } } throw err; };
   async function lib(name) {
-    if (name === 'mb') return loaded.mb ??= import(MB_URL);
-    return loaded[name] ??= (async () => { for (const u of CDN[name]) await script(u); })();
+    if (name === 'mb') return loaded.mb ??= either(MB.map(u => new URL(u, document.baseURI).href), u => import(u)).catch(e => { delete loaded.mb; throw new Error('Could not load the video engine. Check your connection and try again.'); });
+    return loaded[name] ??= (async () => { for (const pair of LIBS[name]) await either(pair, script); })().catch(e => { delete loaded[name]; throw e; });
   }
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,7 +43,20 @@ window.FB = (() => {
     }
     return z.generateAsync({ type: 'blob' });
   }
+  // In the installed desktop app with full access, results go straight into Downloads\Filebench.
+  let desk = null;
+  const deskSave = async () => { try { return !!desk?.fs && (await desk.permissions.state('full-access')) === 'granted'; } catch { return false; } };
+  async function saveToDisk(name, blob) {
+    const dir = '~/Downloads/Filebench'; await desk.fs.mkdir(dir, { recursive: true });
+    const e = ext(name) ? '.' + ext(name) : '';
+    let n = name, i = 1; while (await desk.fs.exists(dir + '/' + n)) n = (e ? base(name) : name) + ' (' + (++i) + ')' + e;
+    await desk.fs.writeFile(dir + '/' + n, new Uint8Array(await blob.arrayBuffer()));
+    const full = await desk.fs.realpath(dir + '/' + n).catch(() => null);
+    toast('Saved ' + n + ' to Downloads\\Filebench', full && { label: 'Show in folder', fn: () => desk.shell.showItemInFolder(full).catch(() => {}) });
+    return full;
+  }
   async function save(name, blob) {
+    if (await deskSave()) { try { return await saveToDisk(name, blob); } catch (e) { toast('Could not save to Downloads: ' + e.message.replace(/^[A-Z]+: /, '')); return; } }
     if (!OK.has(ext(name))) { blob = await zipOf([{ name, blob }]); name += '.zip'; }
     if (dl) {
       try { await dl.save({ filename: name, data: blob }); toast('Saved ' + name); }
@@ -58,7 +74,12 @@ window.FB = (() => {
     try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Copy was blocked. Select the text and copy it yourself.'); }
   }
   let tt;
-  function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
+  // toast(message) or toast(message, {label, fn}) for one action button
+  function toast(m, act) {
+    const t = document.getElementById('toast'); t.textContent = m;
+    if (act) { const b = document.createElement('button'); b.textContent = act.label; b.onclick = () => { t.classList.remove('show'); act.fn(); }; t.append(b); }
+    t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), act ? 6000 : 2600);
+  }
 
   // ---- images ----
   async function bitmap(file) {
@@ -299,6 +320,18 @@ window.FB = (() => {
   }
   const fmtTime = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = (s % 60).toFixed(1).padStart(4, '0'); return m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ':' + r : m + ':' + r; };
 
+  // ---- crop box ----
+  // o.ar is a shape ('free' or 'a:b'); o.box is "x,y,w,h" as fractions of the picture, drawn in the crop editor.
+  const ratioOf = ar => { const m = String(ar || '').match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/); return m ? m[1] / m[2] : null; };
+  function cropRect(W, H, o) {
+    const r = ratioOf(o.ar), b = String(o.box || '').split(',').map(Number);
+    let x = 0, y = 0, w = W, h = H;
+    if (b.length === 4 && b.every(v => v >= 0 && v <= 1) && b[2] > 0 && b[3] > 0) { x = b[0] * W; y = b[1] * H; w = Math.min(b[2] * W, W - x); h = Math.min(b[3] * H, H - y); }
+    if (r) { const cx = x + w / 2, cy = y + h / 2; if (w / h > r) w = h * r; else h = w / r; x = cx - w / 2; y = cy - h / 2; }
+    x = Math.max(0, Math.min(W - w, x)); y = Math.max(0, Math.min(H - h, y));
+    return [Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))];
+  }
+
   // ---- PDF ----
   async function pdflib() { await lib('pdflib'); return window.PDFLib; }
   async function pdfjs() { await lib('pdfjs'); return window.pdfjsLib; }
@@ -339,5 +372,5 @@ window.FB = (() => {
     return out;
   }
 
-  return { tools, add: t => tools.push(t), lib, esc, size, base, ext, rename, save, copy, zipOf, toast, bitmap, canvas, toBlob, fmtOf, gif, ac, decodeAudio, concatAudio, resample: resampleSync, mp3, audioOut, offline, vinput, convert, vinfo, render, parseTime, fmtTime, pdflib, pdfjs, loadPdf, renderPages, ranges };
+  return { tools, add: t => tools.push(t), setDesktop: d => { desk = d; }, lib, esc, size, base, ext, rename, save, copy, zipOf, toast, bitmap, canvas, toBlob, fmtOf, gif, ac, decodeAudio, concatAudio, resample: resampleSync, mp3, audioOut, offline, vinput, convert, vinfo, render, parseTime, fmtTime, ratioOf, cropRect, pdflib, pdfjs, loadPdf, renderPages, ranges };
 })();

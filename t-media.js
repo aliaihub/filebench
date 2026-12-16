@@ -8,16 +8,35 @@
   const capSize = (w, h, max) => { const k = Math.min(1, max / Math.max(w, h)); return [Math.round(w * k), Math.round(h * k)]; };
 
   F.add({ id: 'compress-video', cat: 'video', name: 'Compress video', d: 'Shrink video files so they fit in email, chat or upload limits.', kw: 'shrink smaller reduce size mp4', accept: V, multi: true,
-    opts: [{ ...qOpt, v: 'low' }, { k: 'max', l: 'Largest side', t: 'sel', v: '1280', o: [['0', 'Keep size'], ['1920', '1080p'], ['1280', '720p'], ['854', '480p']] }, fmtOpt],
+    opts: [{ k: 'target', l: 'Aim for', t: 'sel', v: '25', o: [['25', 'Under 25 MB (email)'], ['16', 'Under 16 MB (WhatsApp)'], ['10', 'Under 10 MB (Discord)'], ['50', 'Under 50 MB'], ['', 'A quality level']] },
+      { ...qOpt, v: 'low', show: o => !o.target }, { k: 'max', l: 'Largest side', t: 'sel', v: '1280', o: [['0', 'Keep size'], ['1920', '1080p'], ['1280', '720p'], ['854', '480p']] }, fmtOpt],
     async run(f, o, p) {
-      const M = await F.lib('mb'), i = await F.vinfo(f), video = { bitrate: Q(M, o.q === 'low' ? 'verylow' : o.q === 'medium' ? 'low' : 'medium'), forceTranscode: true };
-      if (+o.max && Math.max(i.w, i.h) > +o.max) i.w >= i.h ? video.width = +o.max & ~1 : video.height = +o.max & ~1;
-      return vout(f, o, 'small', await F.convert(f, { format: o.fmt, video, audio: { bitrate: 96000 } }, p));
+      const M = await F.lib('mb'), i = await F.vinfo(f);
+      const scale = (video, max) => { if (max && Math.max(i.w, i.h) > max) i.w >= i.h ? video.width = max & ~1 : video.height = max & ~1; return video; };
+      if (!o.target) {
+        const video = scale({ bitrate: Q(M, o.q === 'low' ? 'verylow' : o.q === 'medium' ? 'low' : 'medium'), forceTranscode: true }, +o.max);
+        return vout(f, o, 'small', await F.convert(f, { format: o.fmt, video, audio: { bitrate: 96000 } }, p));
+      }
+      // Fit a size: work out the bitrate from the length, leave room for the container, and go again if the encoder overshoots.
+      const limit = +o.target * 1e6, goal = limit * .93, dur = i.dur || 1;
+      if (f.size <= goal) return { name: f.name, blob: f, note: 'Already under ' + o.target + ' MB, so the original is kept.' };
+      const abps = goal * 8 / dur < 500e3 ? 64e3 : 96e3; let vbps = goal * 8 / dur - abps;
+      if (vbps < 120e3) throw new Error('At ' + F.fmtTime(dur) + ' long this video can’t look acceptable under ' + o.target + ' MB. Trim it first, or pick a bigger size.');
+      let blob;
+      for (let pass = 0; pass < 3; pass++) {
+        const auto = vbps < 450e3 ? 640 : vbps < 1.1e6 ? 854 : vbps < 2.4e6 ? 1280 : 1920, max = +o.max ? Math.min(+o.max, auto) : auto;
+        blob = await F.convert(f, { format: o.fmt, video: scale({ bitrate: Math.round(vbps), forceTranscode: true }, max), audio: { bitrate: abps } }, x => p((pass + x) / (pass + 1)));
+        if (blob.size <= limit) break;
+        vbps *= .9 * goal / blob.size;
+      }
+      const r = vout(f, o, 'small', blob);
+      if (blob.size > limit) r.note = 'Got as close as it could: ' + F.size(blob.size) + '. Trim the video to get under ' + o.target + ' MB.';
+      return r;
     } });
   F.add({ id: 'convert-video', cat: 'video', name: 'Convert video', d: 'Turn MOV, MKV, WebM or AVI-like files into MP4 or WebM that play everywhere.', kw: 'mov to mp4 mkv webm format', accept: V, multi: true,
     opts: [fmtOpt, { ...qOpt, v: 'high' }],
     async run(f, o, p) { const M = await F.lib('mb'); return vout(f, o, '', await F.convert(f, { format: o.fmt, video: { bitrate: Q(M, o.q) } }, p)); } });
-  F.add({ id: 'trim-video', cat: 'video', name: 'Trim video', d: 'Cut the start and end off a clip. Times like 0:12 or 75.5.', kw: 'cut clip shorten', accept: V,
+  F.add({ id: 'trim-video', cat: 'video', name: 'Trim video', d: 'Cut the start and end off a clip: drag the handles, or type times like 0:12.', kw: 'cut clip shorten', accept: V, pv: 'trim',
     opts: [{ k: 'start', l: 'Start', t: 'txt', v: '0:00', ph: '0:00' }, { k: 'end', l: 'End (blank = to the end)', t: 'txt', v: '', ph: '1:30' }, fmtOpt],
     async run(f, o, p) {
       const s = F.parseTime(o.start) || 0, e = F.parseTime(o.end); if (e !== null && e <= s) throw new Error('End must be after start.');
@@ -26,18 +45,10 @@
   F.add({ id: 'resize-video', cat: 'video', name: 'Resize video', d: 'Change a video to an exact size, or scale it down by its longest side.', kw: 'scale dimensions 1080 720', accept: V, multi: true,
     opts: [{ k: 'w', l: 'Width (px)', t: 'num', v: 1280 }, { k: 'h', l: 'Height (px, blank = keep ratio)', t: 'num', v: '' }, { k: 'fit', l: 'If the shape differs', t: 'sel', v: 'contain', o: [['contain', 'Fit inside (bars)'], ['cover', 'Fill and crop'], ['fill', 'Stretch']] }, fmtOpt],
     async run(f, o, p) { const video = { width: (+o.w || undefined) && +o.w & ~1, height: (+o.h || undefined) && +o.h & ~1, fit: o.fit, forceTranscode: true }; if (!video.width && !video.height) throw new Error('Enter a width or a height.'); return vout(f, o, (o.w || '') + 'x' + (o.h || ''), await F.convert(f, { format: o.fmt, video }, p)); } });
-  F.add({ id: 'crop-video', cat: 'video', name: 'Crop video', d: 'Crop to square, vertical 9:16 for Reels and TikTok, or any area.', kw: 'square vertical reels tiktok aspect', accept: V, multi: true,
-    opts: [{ k: 'ar', l: 'Shape', t: 'sel', v: '9:16', o: [['1:1', 'Square 1:1'], ['9:16', 'Vertical 9:16'], ['4:5', 'Portrait 4:5'], ['16:9', 'Wide 16:9'], ['custom', 'Custom area']] },
-      { k: 'pos', l: 'Keep', t: 'sel', v: 'c', o: [['c', 'Centre'], ['s', 'Left / top'], ['e', 'Right / bottom']], show: o => o.ar !== 'custom' },
-      { k: 'x', l: 'Left (px)', t: 'num', v: 0, show: o => o.ar === 'custom' }, { k: 'y', l: 'Top (px)', t: 'num', v: 0, show: o => o.ar === 'custom' },
-      { k: 'cw', l: 'Width (px)', t: 'num', v: 720, show: o => o.ar === 'custom' }, { k: 'ch', l: 'Height (px)', t: 'num', v: 720, show: o => o.ar === 'custom' }, fmtOpt],
+  F.add({ id: 'crop-video', cat: 'video', name: 'Crop video', d: 'Crop to square, vertical 9:16 for Reels and TikTok, or any area: drag the box over the video.', kw: 'square vertical reels tiktok aspect', accept: V, multi: true, pv: 'crop',
+    opts: [{ k: 'ar', l: 'Shape', t: 'sel', v: '9:16', o: [['9:16', 'Vertical 9:16'], ['1:1', 'Square 1:1'], ['4:5', 'Portrait 4:5'], ['16:9', 'Wide 16:9'], ['free', 'Any shape']] }, { k: 'box', t: 'hid', v: '' }, fmtOpt],
     async run(f, o, p) {
-      const { w, h } = await F.vinfo(f); let crop;
-      if (o.ar === 'custom') crop = { left: +o.x, top: +o.y, width: Math.min(+o.cw, w - o.x), height: Math.min(+o.ch, h - o.y) };
-      else {
-        const [a, b] = o.ar.split(':').map(Number), r = a / b; let cw = w, ch = Math.round(w / r); if (ch > h) { ch = h; cw = Math.round(h * r); }
-        const k = { c: .5, s: 0, e: 1 }[o.pos]; crop = { left: Math.round((w - cw) * k), top: Math.round((h - ch) * k), width: cw, height: ch };
-      }
+      const { w, h } = await F.vinfo(f), [x, y, cw, ch] = F.cropRect(w, h, o), crop = { left: x, top: y, width: cw, height: ch };
       crop.width &= ~1; crop.height &= ~1;
       if (crop.width < 2 || crop.height < 2) throw new Error('The crop area is outside the video (' + w + '×' + h + ').');
       return vout(f, o, 'crop', await F.convert(f, { format: o.fmt, video: { crop, forceTranscode: true } }, p));
@@ -61,7 +72,7 @@
       const [w, h] = capSize(clips[0].w, clips[0].h, o.size === 'first' ? 3840 : +o.size);
       return [{ name: F.base(files[0].name) + '-merged.' + o.fmt, blob: await F.render(clips, { w, h, format: o.fmt, quality: o.q }, p) }];
     } });
-  F.add({ id: 'video-to-gif', cat: 'video', name: 'Video to GIF', d: 'Turn a moment of a video into a looping GIF.', kw: 'animated gif meme', accept: V,
+  F.add({ id: 'video-to-gif', cat: 'video', name: 'Video to GIF', d: 'Turn a moment of a video into a looping GIF: drag the handles to pick it.', kw: 'animated gif meme', accept: V, pv: 'trim',
     opts: [{ k: 'start', l: 'Start', t: 'txt', v: '0:00' }, { k: 'len', l: 'Length (seconds, up to 30)', t: 'num', v: 4 }, { k: 'fps', l: 'Frames per second', t: 'sel', v: '12', o: [['8', '8'], ['12', '12'], ['15', '15'], ['20', '20']] }, { k: 'w', l: 'Width (px)', t: 'sel', v: '480', o: [['320', '320'], ['480', '480'], ['640', '640'], ['800', '800']] }],
     async run(f, o, p) {
       const M = await F.lib('mb'), i = await F.vinfo(f), s = F.parseTime(o.start) || 0, len = Math.min(30, Math.max(.2, +o.len || 4), i.dur - s), fps = +o.fps;
@@ -143,7 +154,7 @@
   const aout = async (f, o, b, tag, p) => F.audioOut(b, o.fmt, f.name, tag, +o.kbps, p);
   F.add({ id: 'convert-audio', cat: 'audio', name: 'Convert audio', d: 'Turn WAV, FLAC, OGG, M4A and others into MP3 or M4A.', kw: 'wav to mp3 flac m4a format', accept: A + ',' + V, multi: true, opts: aFmt,
     async run(f, o, p) { const b = await F.decodeAudio(f); p(.2); return aout(f, o, b, '', x => p(.2 + x * .8)); } });
-  F.add({ id: 'trim-audio', cat: 'audio', name: 'Trim audio', d: 'Cut a song or recording down to the part you want, with optional fades. Makes ringtones too.', kw: 'cut ringtone clip fade', accept: A, multi: true,
+  F.add({ id: 'trim-audio', cat: 'audio', name: 'Trim audio', d: 'Cut a song or recording down to the part you want, with optional fades. Makes ringtones too.', kw: 'cut ringtone clip fade', accept: A, multi: true, pv: 'trim',
     opts: [{ k: 'start', l: 'Start', t: 'txt', v: '0:00' }, { k: 'end', l: 'End (blank = to the end)', t: 'txt', v: '0:30' }, { k: 'fi', l: 'Fade in (s)', t: 'num', v: 0, step: .1 }, { k: 'fo', l: 'Fade out (s)', t: 'num', v: 1, step: .1 }, ...aFmt],
     async run(f, o, p) {
       const b = await F.decodeAudio(f), sr = b.sampleRate, s = Math.round((F.parseTime(o.start) || 0) * sr), e = Math.min(b.length, Math.round((F.parseTime(o.end) ?? b.duration) * sr));
