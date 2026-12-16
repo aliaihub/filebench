@@ -446,17 +446,40 @@ class Ring : Form {
   }
   static float Deg(double r) { return (float)(r * 180 / Math.PI); }
 
+  // Text is drawn as filled outlines, not with DrawString: on a see-through window GDI+ can't use ClearType and its
+  // grey antialiasing comes out thin and fuzzy, while outlines stay smooth at any size and display scaling.
+  static FontFamily Fam(params string[] names) {
+    foreach (var n in names) { try { return new FontFamily(n); } catch { } }
+    return FontFamily.GenericSansSerif;
+  }
+  static readonly FontFamily Semi = Fam("Segoe UI Variable Display Semib", "Segoe UI Semibold", "Segoe UI");
+  static readonly FontFamily Body = Fam("Segoe UI Variable Text", "Segoe UI");
+  static readonly FontFamily Heavy = Fam("Segoe UI");
+  static GraphicsPath TextPath(string s, FontFamily f, float px, float cx, float top, FontStyle st = FontStyle.Regular) {
+    var p = new GraphicsPath();
+    using (var sf = new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+      p.AddString(s, f, (int)st, px, new PointF(cx, top), sf);
+    return p;
+  }
+  static float TextWidth(string s, FontFamily f, float px, FontStyle st = FontStyle.Regular) { using (var p = TextPath(s, f, px, 0, 0, st)) return s.Length == 0 ? 0 : p.GetBounds().Width; }
+  // shorten to fit, keeping the end of a file name (its extension is shown in the badge, so keep the start)
+  static string Fit(string s, FontFamily f, float px, float max) {
+    if (TextWidth(s, f, px) <= max) return s;
+    for (int n = s.Length - 1; n > 1; n--) { string t = s.Substring(0, n).TrimEnd() + "…"; if (TextWidth(t, f, px) <= max) return t; }
+    return "…";
+  }
+  static void Say(Graphics g, string s, FontFamily f, float px, Color c, float cx, float top, FontStyle st = FontStyle.Regular) {
+    if (string.IsNullOrEmpty(s)) return;
+    using (var p = TextPath(s, f, px, cx, top, st)) using (var b = new SolidBrush(c)) g.FillPath(b, p);
+  }
+
   void DrawLabel(Graphics g, Tool t, double mid, bool on) {
     float rm = (R0 + R1) / 2 + 6, mx = (float)(Math.Cos(mid) * rm), my = (float)(Math.Sin(mid) * rm);
     var lines = Wrap(t.Name, 13);
-    float lh = 17, top = my - (30 + lines.Count * lh) / 2;
+    float lh = 18, top = my - (30 + lines.Count * lh) / 2;
     Color cc; if (!Cat.TryGetValue(t.Cat ?? "", out cc)) cc = Grey;
     DrawGlyph(g, t.Cat, mx - 11, top, on ? Color.White : cc);
-    using (var f = new Font("Segoe UI Semibold", 10.5f, FontStyle.Regular, GraphicsUnit.Point))
-    using (var b = new SolidBrush(Color.FromArgb(242, 244, 245)))
-    using (var sf = new StringFormat { Alignment = StringAlignment.Center }) {
-      for (int k = 0; k < lines.Count; k++) g.DrawString(lines[k], f, b, mx, top + 27 + k * lh, sf);
-    }
+    for (int k = 0; k < lines.Count; k++) Say(g, Fit(lines[k], Semi, 14.5f, 112), Semi, 14.5f, Color.FromArgb(246, 247, 248), mx, top + 28 + k * lh);
   }
   static List<string> Wrap(string s, int n) {
     var outp = new List<string>(); string l = "";
@@ -497,23 +520,18 @@ class Ring : Form {
     string name = paths == null || paths.Count == 0 ? "" : paths.Count == 1 ? Path.GetFileName(paths[0]) : paths.Count + " files";
     string ext = paths != null && paths.Count == 1 ? Path.GetExtension(paths[0]).TrimStart('.').ToUpperInvariant() : "";
     if (ext.Length > 5) ext = ext.Substring(0, 5);
-    using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap }) {
-      float y = -26;
-      if (ext.Length > 0) {
-        using (var f = new Font("Segoe UI", 8f, FontStyle.Bold, GraphicsUnit.Point)) {
-          var sz = g.MeasureString(ext, f);
-          using (var path = new GraphicsPath()) {
-            float w = sz.Width + 8, h = 18, x = -w / 2, yy = y - 9;
-            path.AddArc(x, yy, 8, 8, 180, 90); path.AddArc(x + w - 8, yy, 8, 8, 270, 90); path.AddArc(x + w - 8, yy + h - 8, 8, 8, 0, 90); path.AddArc(x, yy + h - 8, 8, 8, 90, 90); path.CloseFigure();
-            using (var b = new SolidBrush(Red)) g.FillPath(b, path);
-          }
-          g.DrawString(ext, f, Brushes.White, new RectangleF(-40, y - 9, 80, 18), sf);
-        }
-      } else y = -18;
-      using (var f = new Font("Segoe UI Semibold", 10f, FontStyle.Regular, GraphicsUnit.Point)) g.DrawString(name, f, Brushes.White, new RectangleF(-r + 10, y + 12, 2 * r - 20, 20), sf);
-      using (var f = new Font("Segoe UI", 8.5f, FontStyle.Regular, GraphicsUnit.Point))
-      using (var b = new SolidBrush(Grey)) g.DrawString(tools.Count > 0 ? "Drop on a tool" : "Drop to open", f, b, new RectangleF(-r + 6, y + 32, 2 * r - 12, 18), sf);
-    }
+    float y = -27;
+    if (ext.Length > 0) {
+      float w = TextWidth(ext, Heavy, 11.5f, FontStyle.Bold) + 12, h = 19, x = -w / 2;
+      using (var path = new GraphicsPath()) {
+        path.AddArc(x, y, 8, 8, 180, 90); path.AddArc(x + w - 8, y, 8, 8, 270, 90); path.AddArc(x + w - 8, y + h - 8, 8, 8, 0, 90); path.AddArc(x, y + h - 8, 8, 8, 90, 90); path.CloseFigure();
+        using (var b = new SolidBrush(Red)) g.FillPath(b, path);
+      }
+      Say(g, ext, Heavy, 11.5f, Color.White, 0, y + 2.5f, FontStyle.Bold);
+      y += 25;
+    } else y = -16;
+    Say(g, Fit(name, Semi, 14f, 2 * r - 22), Semi, 14f, Color.White, 0, y);
+    Say(g, tools.Count > 0 ? "Drop on a tool" : "Drop to open", Body, 12f, Grey, 0, y + 21);
   }
 }
 

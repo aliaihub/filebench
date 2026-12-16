@@ -590,7 +590,7 @@
   const itemOf = n => { const i = n.lastIndexOf('.'), e = i > 0 ? n.slice(i + 1).toLowerCase() : ''; return { name: n, type: MIME[e] || (e ? 'application/octet-stream' : '') }; };
   const flag = { get: k => { try { return localStorage.getItem('fb.' + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('fb.' + k) : localStorage.setItem('fb.' + k, v); } catch { } } };
   const nop = () => { };
-  const RING_VERSION = '1';
+  const RING_VERSION = '2';   // raise when ring.cs changes, so installed rings rebuild themselves
   const ring = {
     on: () => flag.get('ring') === 'on',
     dir: null,
@@ -616,6 +616,12 @@
       try { st = await d.permissions.request(['full-access']); } catch (e) { return F.toast('Couldn’t ask for permission: ' + e.message.replace(/^[A-Z]+: /, '')); }
       if (st['full-access'] !== 'granted') return F.toast(st['full-access'] === 'unavailable' ? 'This Claude setup doesn’t allow apps to set up programs, so the drag ring can’t be turned on here.' : 'The drag ring needs your OK to set itself up.');
       await refreshDisk();
+      await this.build(say, true);
+      if ($('#setup')) setupCard();
+    },
+    // write, build and start the program (full access already granted)
+    async build(say = nop, loud = false) {
+      const d = desk.d;
       try {
         say('Setting up…');
         const dir = await this.home(), exe = dir + '\\FilebenchRing.exe', fs = d.fs, sh = d.childProcess;
@@ -632,10 +638,14 @@
         await sh.exec(`explorer.exe "${exe}"`).catch(nop);
         await fs.writeFile(dir + '\\version', RING_VERSION, 'utf8');
         flag.set('ring', 'on'); flag.set('setup', null);
-        F.toast('The drag ring is on. Start dragging any file on your desktop or in File Explorer.');
+        if (loud) F.toast('The drag ring is on. Start dragging any file on your desktop or in File Explorer.');
         this.listen();
-      } catch (e) { F.toast('Couldn’t set up the drag ring: ' + e.message.replace(/^[A-Z]+: /, '')); }
-      if ($('#setup')) setupCard();
+      } catch (e) { if (loud) F.toast('Couldn’t set up the drag ring: ' + e.message.replace(/^[A-Z]+: /, '')); }
+    },
+    // an older ring from an earlier Filebench: rebuild it quietly
+    async update() {
+      const v = await desk.d.fs.readFile((await this.home()) + '\\version', 'utf8').catch(() => '');
+      if (v.trim() !== RING_VERSION) await this.build();
     },
     async remove() {
       try { const dir = await this.home(); await desk.d.childProcess.exec(`"${dir}\\FilebenchRing.exe" --uninstall`); } catch { }
@@ -697,7 +707,7 @@
       if (a === 'later') { flag.set('setup', 'later'); host.innerHTML = ''; return F.toast('Turn it on any time with the Drag ring button at the top.'); }
       b.disabled = true;
       if (a === 'on') await ring.install(b);
-      if (a === 'allow') { await desk.d.permissions.request(['full-access']).catch(nop); await refreshDisk(); if (desk.disk) { ring.writeTools().catch(nop); ring.take(); } setupCard(); }
+      if (a === 'allow') { await desk.d.permissions.request(['full-access']).catch(nop); await refreshDisk(); if (desk.disk) { ring.writeTools().catch(nop); ring.take(); ring.update().catch(nop); } setupCard(); }
       b.disabled = false;
     };
   }
@@ -738,6 +748,6 @@
     await refreshDisk();
     if (desk.win) { const b = $('#ringbtn'); b.hidden = false; b.onclick = ringMenu; }
     setupCard();
-    if (ring.on() && desk.disk) { ring.writeTools().catch(nop); ring.listen(); }
+    if (ring.on() && desk.disk) { ring.writeTools().catch(nop); ring.listen(); ring.update().catch(nop); }
   })();
 }
