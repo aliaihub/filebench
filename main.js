@@ -98,7 +98,7 @@
   }
   addEventListener('click', e => { if (e.target.closest('[data-install]')) { e.preventDefault(); doInstall(); } });
   // a slim line on every screen of the window version
-  const webBar = () => mode !== 'web' ? '' : `<div class="webbar"><span>You’re using Filebench in a window. The desktop app adds the drag ring, the drop shelf and saving straight to your Downloads folder.</span>${desk.d?.install ? '<button class="btn" data-install>Get the app</button>' : ''}</div>`;
+  const webBar = () => mode !== 'web' ? '' : `<div class="webbar"><span>You’re using Filebench in a window. The desktop app adds the drag ring around files on your desktop and saves straight to your Downloads folder.</span>${desk.d?.install ? '<button class="btn" data-install>Get the app</button>' : ''}</div>`;
 
   // ---------- sidebar ----------
   function side() {
@@ -116,8 +116,7 @@
   let homeFiles = [];
   function home() {
     view = null; document.title = 'Filebench'; homeFiles = []; dropTo = null;
-    if (mode === 'wait') { $('#main').innerHTML = '<p class="boot">Opening Filebench…</p>'; return side(); }
-    if (mode === 'web' && !webOk()) return landing();
+        if (mode === 'web' && !webOk()) return landing();
     const st = store.get('stats', { files: 0, saved: 0 }), fav = store.get('fav', []).map(tool).filter(Boolean), rec = store.get('rec', []).map(tool).filter(Boolean);
     const cont = [...fav, ...rec.filter(t => !fav.some(x => x.id === t.id))].slice(0, 8);
     $('#main').innerHTML = `${webBar()}<div id="setup"></div>
@@ -133,7 +132,7 @@
     $('.tgrid').onclick = e => { const b = e.target.closest('[data-task]'); if (!b) return; const k = TASKS[b.dataset.task]; goTool(k.go, homeFiles.filter(f => accepts(tool(k.go), f)), { opts: k.o }); };
     const dz = $('#hdrop'); wireDrop(dz, files => showSuggest(files)); dropTo = showSuggest;
     if (pending) { const fs = pending; pending = null; setTimeout(() => showSuggest(fs)); }
-    if (mode === 'app') setupCard();
+    setupCard();
     side();
   }
   function showSuggest(files) {
@@ -508,7 +507,7 @@
     return rankTools(suggest(items).filter(t => t.accept !== '*/*' || items.length > 1)).slice(0, 6);
   };
   let depth = 0, picked = null, leaveT;
-  const hide = () => { depth = 0; if (shelf.state === 'ring') return; picked = null; cover.hidden = true; cover.innerHTML = ''; shelf.collapse(); };
+  const hide = () => { depth = 0; picked = null; cover.hidden = true; cover.innerHTML = ''; };
   // The ring is a donut of rounded segments around the file, one per tool; small windows get a list instead.
   const RG = { r0: 84, r1: 230 };
   let geo = null;   // the drawn donut, for hit tests while ringing
@@ -528,7 +527,7 @@
     return cover.querySelectorAll('.seg')[i] || null;
   };
   const showRing = (items, x, y, o = {}) => {
-    const fl = shelf.floating(), ring = ringFor(items), W = innerWidth, H = innerHeight, cur = !fl && view && byId[view];
+    const fl = false, ring = ringFor(items), W = innerWidth, H = innerHeight, cur = !fl && view && byId[view];
     const fits = !fl && !!(dropTo && (!cur || cur.kind === 'text' || !cur.accept || !items.length || items.some(i => !i.type && !i.name) || items.every(i => accepts(cur, i))));
     const here = o.hub || (fl ? 'Open Filebench' : fits && cur ? (cur.kind === 'text' ? 'Open in ' : 'Add to ') + cur.name : 'Show all tools');
     const r1 = o.R ? RG.r1 : Math.round(Math.min(230, Math.max(175, Math.min(W, H) / 2.7))), r0 = o.R ? RG.r0 : 80;
@@ -558,391 +557,116 @@
   // files landed on a target (tool id), on the hub, or on the page
   const land = (fs, tg) => {
     const id = tg?.dataset.tool;
-    if (id) { const t = byId[id], ok = fs.filter(f => accepts(t, f)); if (!ok.length) return F.toast(t.name + ' can’t open ' + fs[0].name + '.'); if (shelf.floating()) return shelf.leave(id, ok); return goTool(id, ok); }
-    if (shelf.floating()) return shelf.leave(null, fs);
+    if (id) { const t = byId[id], ok = fs.filter(f => accepts(t, f)); if (!ok.length) return F.toast(t.name + ' can’t open ' + fs[0].name + '.'); return goTool(id, ok); }
     const cur = view && byId[view];
     if (dropTo && (!cur || cur.kind === 'text' || !cur.accept || fs.every(f => accepts(cur, f)))) dropTo(fs);
     else { pending = fs; if (location.hash.length > 1) location.hash = ''; else home(); }
   };
   addEventListener('dragenter', e => {
     if (!hasFiles(e)) return; e.preventDefault(); clearTimeout(leaveT);
-    if (shelf.state === 'ring') { depth++; return; }
-    if (depth++ === 0 || cover.hidden) { const items = typesOf(e.dataTransfer); picked = null; showRing(items, e.clientX, e.clientY); if (shelf.floating()) shelf.expand().then(() => { if (!cover.hidden) showRing(items); }); }
+    if (depth++ === 0 || cover.hidden) { const items = typesOf(e.dataTransfer); picked = null; showRing(items, e.clientX, e.clientY); }
   });
-  addEventListener('dragleave', e => { if (hasFiles(e) && --depth <= 0) { depth = 0; clearTimeout(leaveT); leaveT = setTimeout(() => depth <= 0 && hide(), shelf.floating() ? 250 : 0); } });
+  addEventListener('dragleave', e => { if (hasFiles(e) && --depth <= 0) { depth = 0; clearTimeout(leaveT); leaveT = setTimeout(() => depth <= 0 && hide(), 0); } });
   addEventListener('dragover', e => {
     if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
-    if (shelf.state === 'ring') return;   // while ringing, track() marks the tool under the cursor
     const tg = e.target.closest?.('[data-tool],[data-hub]'); cover.querySelectorAll('.on').forEach(x => x !== tg && x.classList.remove('on')); tg?.classList.add('on');
   });
-  addEventListener('drop', e => { e.preventDefault(); clearTimeout(leaveT); const tg = e.target.closest?.('[data-tool],[data-hub]') || (shelf.state === 'ring' ? shelf.over : null), fs = [...(e.dataTransfer?.files || [])]; hide(); if (fs.length) land(fs, tg); });
+  addEventListener('drop', e => { e.preventDefault(); clearTimeout(leaveT); const tg = e.target.closest?.('[data-tool],[data-hub]'), fs = [...(e.dataTransfer?.files || [])]; hide(); if (fs.length) land(fs, tg); });
   addEventListener('dragend', hide);
   cover.addEventListener('click', e => { if (!picked) return; const tg = e.target.closest('[data-tool],[data-hub]'), fs = picked; hide(); if (tg) land(fs, tg); });
   cover.addEventListener('keydown', e => { if (picked && e.key === 'Enter') e.target.click(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !cover.hidden) hide(); });
-  addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (!fs.length || e.target.closest?.('input,textarea')) return; if (shelf.floating()) { e.preventDefault(); return shelf.pick(fs); } if (!dropTo) return; e.preventDefault(); dropTo(fs); });
+  addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (!fs.length || e.target.closest?.('input,textarea')) return; if (!dropTo) return; e.preventDefault(); dropTo(fs); });
 
 
-  // ---------- drop shelf + desktop ring (installed desktop app only) ----------
-  // The shelf is a small always-on-top, see-through window. In it the page has four states:
-  //  idle  - the parked strip;  open - the strip grown into a tool list (a file was dragged onto it or picked);
-  //  ring  - a file is being dragged on the Windows desktop or in File Explorer: the window jumps around the
-  //          cursor and shows tools; it lets the mouse through except over a tool, so the drag still works normally;
-  //  work  - a tool is open, in a normal-sized window.
-  // A small PowerShell helper (needs full access) notices file drags that start in Explorer or on the desktop.
-  const SMALL = [260, 156], BIG = [340, 480], RING = 560, WORK = [1120, 760];
-  const SHELF_OPTS = { frame: false, transparent: true, alwaysOnTop: true, hasShadow: false, resizable: true, roundedCorners: false, dragHeight: 0, width: SMALL[0], height: SMALL[1] };
-  const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif', svg: 'image/svg+xml',
+  // ---------- the desktop drag ring (Windows) ----------
+  // The ring is a small program of its own (ring.cs), built on this computer by Windows' own C# compiler and started
+  // with Windows, so it works whether or not Filebench is open and needs nothing from Claude once it is set up.
+  // When a file is dropped on one of its tools it writes ~/.filebench/inbox.json and opens Filebench, which picks it up here.
+  const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif', svg: 'image/svg+xml', heic: 'image/heic', tif: 'image/tiff', tiff: 'image/tiff',
     mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo', wmv: 'video/x-ms-wmv',
     mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac',
     zip: 'application/zip', txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', json: 'application/json', srt: 'application/x-subrip', vtt: 'text/vtt' };
   const itemOf = n => { const i = n.lastIndexOf('.'), e = i > 0 ? n.slice(i + 1).toLowerCase() : ''; return { name: n, type: MIME[e] || (e ? 'application/octet-stream' : '') }; };
   const flag = { get: k => { try { return localStorage.getItem('fb.' + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('fb.' + k) : localStorage.setItem('fb.' + k, v); } catch { } } };
   const nop = () => { };
-  // a short log of what the drag helper and the window did, for 'Show drag log' in the tray menu
-  const diag = (...a) => { try { const l = JSON.parse(localStorage.getItem('fb.diag') || '[]'); l.push(new Date().toTimeString().slice(0, 8) + ' ' + a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')); localStorage.setItem('fb.diag', JSON.stringify(l.slice(-60))); } catch { } };
-  // resize + move, and check the window really took the size (some window setups refuse it)
-  async function boundsTo(d, want) {
-    await d.window.setBounds(want).catch(e => diag('setBounds failed', e.message));
-    let b = await d.window.getBounds();
-    if (Math.abs(b.width - want.width) > 4 || Math.abs(b.height - want.height) > 4) {
-      diag('size refused', { want, got: b });
-      await d.window.place({ pin: 'top_left', width: want.width, height: want.height }).catch(e => diag('place failed', e.message));
-      await d.window.setBounds({ x: want.x, y: want.y }).catch(nop);
-      b = await d.window.getBounds(); diag('after retry', b);
-    }
-    return b;
-  }
-  const shelf = {
-    on: false, d: null, state: 'idle', corner: 'bottom_right', home: null, b: null, poll: 0, until: 0, over: null, busy: false, moved: false, prepped: null, prepP: null,
-    floating() { return this.on && this.state !== 'work'; },
-    async corner_() {
-      try {
-        const b = await this.d.window.getBounds(), ds = await this.d.screen.getAllDisplays(), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
-        const w = (ds.find(d => cx >= d.workArea.x && cx < d.workArea.x + d.workArea.width && cy >= d.workArea.y && cy < d.workArea.y + d.workArea.height) || ds[0]).workArea;
-        return (cy < w.y + w.height / 2 ? 'top_' : 'bottom_') + (cx < w.x + w.width / 2 ? 'left' : 'right');
-      } catch { return this.corner; }
-    },
-    async remember() { if (this.state === 'idle') this.home = await this.d.window.getBounds().catch(() => this.home); },
-    async expand() { if (this.state !== 'idle') return; await this.remember(); this.state = 'open'; this.corner = await this.corner_(); const r = await this.d.window.place({ pin: this.corner, width: BIG[0], height: BIG[1] }).catch(e => diag('expand failed', e.message)); diag('expand', r); },
-    collapse() { if (this.state !== 'open') return; this.state = 'idle'; ghost(); this.d.window.place({ pin: this.corner, width: SMALL[0], height: SMALL[1] }).catch(nop); },
-    async pick(fs) { if (!fs.length) return; await this.expand(); picked = fs; showRing(fs.map(f => ({ name: f.name, type: f.type }))); },
-    // A file was pressed on the desktop / in Explorer: while the shelf is invisible, move it under the cursor
-    // now, so that if the press turns into a drag the ring only has to appear.
-    prep(m) {
-      const names = [].concat(m.names || []).filter(Boolean);
-      if (this.state !== 'idle' || !names.length || flag.get('ring') === 'off' || !ghosted() || !ringFor(names.map(itemOf)).length) return;
-      const key = names.join('\n'), d = this.d;
-      const run = this.prepP = (async () => {
-        try {
-          const p = await d.screen.getCursorScreenPoint();
-          if (this.prepP !== run || this.state !== 'idle') return;
-          if (!this.moved) await this.remember();
-          this.moved = true;
-          const b = await boundsTo(d, { x: Math.round(p.x - RING / 2), y: Math.round(p.y - RING / 2), width: RING, height: RING });
-          if (this.prepP === run) this.prepped = { key, p, b };
-        } catch (e) { diag('prep failed', e.message); }
-      })();
-    },
-    // a file drag started on the desktop / in Explorer
-    async ring(m) {
-      const names = [].concat(m.names || []).filter(Boolean);
-      if (this.state !== 'idle' || !names.length || flag.get('ring') === 'off') return;
-      if (!ringFor(names.map(itemOf)).length) return;
-      if (this.prepP) await this.prepP;
-      if (this.state !== 'idle') return;
-      const d = this.d, ready = this.prepped?.key === names.join('\n') ? this.prepped : null; this.prepped = null;
-      if (!ready && !this.moved) await this.remember();
-      this.state = 'ring'; document.body.classList.remove('ghost');
-      try {
-        let p, b;
-        if (ready) { ({ p, b } = ready); this.b = b; }
-        else {
-          p = await d.screen.getCursorScreenPoint(); this.moved = true;
-          [, b] = await Promise.all([d.window.setIgnoreMouseEvents(true, { forward: true }), boundsTo(d, { x: Math.round(p.x - RING / 2), y: Math.round(p.y - RING / 2), width: RING, height: RING })]);
-          this.b = b;
-        }
-        diag('ring', names, ready ? 'prepared' : 'cold', 'cursor', p, 'window', b);
-        if (this.state !== 'ring') return;
-        document.body.classList.add('ringing');
-        showRing(names.map(itemOf), p.x - b.x, p.y - b.y, { R: 205, title: names.length > 1 ? names.length + ' files' : names[0], hub: 'Drop on a tool, or keep dragging' });
-        this.over = null; clearInterval(this.poll); clearTimeout(this.until);
-        this.poll = setInterval(() => this.track(), 40);
-        this.until = setTimeout(() => this.endRing(), 60e3);
-      } catch (e) { diag('ring failed', e.message); this.endRing(true); }
-    },
-    // while ringing, the window ignores the mouse except over a tool, so drops elsewhere go where the person meant
-    async track() {
-      if (this.busy || this.state !== 'ring') return; this.busy = true;
-      try {
-        const p = await this.d.screen.getCursorScreenPoint(), x = p.x - this.b.x, y = p.y - this.b.y;
-        const hit = hitAt(x, y);
-        if (hit !== this.over && this.state === 'ring') { this.over = hit; cover.querySelectorAll('.tgt,.hub').forEach(t => t.classList.toggle('on', t === hit)); await this.d.window.setIgnoreMouseEvents(!hit, { forward: true }); }
-      } catch { } finally { this.busy = false; }
-    },
-    stopRing() { clearInterval(this.poll); clearTimeout(this.until); document.body.classList.remove('ringing'); cover.hidden = true; cover.innerHTML = ''; wasGhost = null; this.d.window.setIgnoreMouseEvents(false).catch(nop); },
-    async endRing(force) {
-      if (this.state !== 'ring' && !force) return;
-      this.stopRing(); this.state = 'idle'; depth = 0; picked = null; ghost();
-      if (!ghosted()) await this.unmove();   // while invisible it can stay where it is, ready for the next drag
-    },
-    // back to the parked strip's place
-    async unmove() {
-      if (!this.moved) return; this.moved = false; this.prepped = null;
-      if (this.home) await boundsTo(this.d, this.home).catch(nop);
-      else await this.d.window.place({ pin: this.corner, width: SMALL[0], height: SMALL[1] }).catch(nop);
-    },
-    async toWork() {
-      if (this.state === 'ring') this.stopRing();
-      cover.hidden = true; cover.innerHTML = ''; depth = 0; picked = null;
-      this.state = 'work'; flag.set('work', '1'); paint();
-      await this.d.window.place({ anchor: 'center', width: WORK[0], height: WORK[1] }).catch(nop);
-    },
-    async park() {
-      this.state = 'idle'; this.moved = false; this.prepped = null; flag.set('work', null); paint();
-      if (this.home) await this.d.window.setBounds(this.home).catch(nop);
-      else await this.d.window.place({ anchor: 'bottom_right', margin: 24, width: SMALL[0], height: SMALL[1] }).catch(nop);
-    },
-    async leave(id, files) {
-      await this.toWork();
-      if (id) return goTool(id, files);
-      pending = files; if (location.hash.length > 1) location.hash = ''; else home();
-    },
-  };
-  async function setMode(on) {
-    const d = shelf.d; if (!d?.window) return;
-    flag.set('shelf', on ? '1' : null); flag.set('work', null);
-    try {
-      const r = await d.window.setOptions(on ? SHELF_OPTS : {});
-      if (r.applied === 'next_open') { F.toast('Close the app and open it again to switch.'); return; }
-      if (!r.reloading) { applyMode(); if (on) shelfUp(); else { watcher.stop(); if (!view) home(); } }
-    } catch (e) {
-      flag.set('shelf', on ? null : '1');
-      F.toast(/EPERM/.test(e.message) ? 'The drop shelf needs Filebench’s floating window permission. You can turn it on in the app’s Permissions.' : 'Could not switch: ' + e.message);
-    }
-  }
-  // While the drag helper runs, the idle shelf is invisible and lets every click through: nothing shows until a file is dragged.
-  const ghosted = () => shelf.on && shelf.state === 'idle' && watcher.state === 'on' && flag.get('strip') !== 'show' && Date.now() >= introUntil;
-  let wasGhost = null;
-  function ghost() {
-    const g = ghosted(); document.body.classList.toggle('ghost', g);
-    if (g !== wasGhost && shelf.d && shelf.state === 'idle') { wasGhost = g; shelf.d.window.setIgnoreMouseEvents(g, { forward: true }).catch(nop); if (!g) shelf.unmove(); }
-    if (shelf.state !== 'idle') wasGhost = null;
-  }
-  function paint() {
-    const b = document.body, work = shelf.on && shelf.state === 'work';
-    b.classList.toggle('shelf-mode', shelf.on); b.classList.toggle('shelf-work', work);
-    ghost();
-    const sb = $('#shelfbtn'); if (sb) { sb.textContent = work ? 'Park' : desk.win ? 'Drag ring' : 'Drop shelf'; sb.title = work ? 'Shrink back to the tray: tools pop up again when you drag a file' : desk.win ? 'Show tools around any file you drag on Windows' : 'A small always-on-top drop target'; }
-  }
-  function applyMode() {
-    const on = flag.get('shelf') === '1';
-    shelf.on = on; shelf.state = on && flag.get('work') === '1' ? 'work' : 'idle'; paint();
-    let el = $('#shelf');
-    if (on && !el) {
-      el = document.createElement('div'); el.id = 'shelf';
-      el.innerHTML = `<div class="grab"><span class="mark" aria-hidden="true"></span><b>Filebench</b><button id="shx" aria-label="Open Filebench" title="Open Filebench">⤢</button></div>
-        <label class="well"><strong>Drop a file here</strong><span>or click to choose</span><input type="file" multiple aria-label="Choose files"></label>
-        <div class="st" id="shst"></div>`;
-      document.body.append(el);
-      $('#shx').onclick = () => shelf.toWork();
-      const inp = $('input', el); inp.onchange = () => { const fs = [...inp.files]; inp.value = ''; shelf.pick(fs); };
-    }
-    if (!on && el) el.remove();
-    if (on) shelf.d.window.place(shelf.state === 'work' ? { anchor: 'center', width: WORK[0], height: WORK[1] } : { pin: shelf.corner, width: SMALL[0], height: SMALL[1] }).catch(nop);
-  }
-
-  // ---------- the helper that sees file drags outside the window (Windows) ----------
-  // It polls the left mouse button. When a press lands on a file on the desktop or in File Explorer and the
-  // mouse then moves, it prints the dragged files' names as one JSON line; on release it prints {"t":"up"}.
-  // The names come from Explorer's own selection (Shell.Application), read just after the press: the desktop's
-  // icons can't be seen through UI Automation on some Windows builds, but their selection always can.
-  // It only reads: it never touches the files.
-  const PS = String.raw`
-$ErrorActionPreference = 'SilentlyContinue'
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
-Add-Type -TypeDefinition @'
-using System; using System.Runtime.InteropServices; using System.Text;
-public static class FbW {
-  [StructLayout(LayoutKind.Sequential)] public struct PT { public int X; public int Y; }
-  [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int k);
-  [DllImport("user32.dll")] public static extern bool GetCursorPos(out PT p);
-  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(PT p);
-  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
-  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
-  public static string Cls(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
-}
-'@
-[void][FbW]::SetProcessDPIAware()
-$AE = [System.Windows.Automation.AutomationElement]
-$LI = [System.Windows.Automation.ControlType]::ListItem
-$walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
-$shell = New-Object -ComObject Shell.Application
-$skip = '\.(lnk|url|ini)$'
-$ex = @{}; $exAt = -99999; $dv = $null
-function IsExplorer($id) {   # cached: Get-Process is slow
-  if ([Environment]::TickCount - $script:exAt -gt 5000) { $script:ex = @{}; Get-Process explorer | ForEach-Object { $script:ex[[uint32]$_.Id] = 1 }; $script:exAt = [Environment]::TickCount }
-  return $script:ex.ContainsKey([uint32]$id)
-}
-function DeskView {   # cached: the desktop's view, found again if Explorer restarted
-  if ($script:dv) { try { if ($script:dv.Document.Folder) { return $script:dv } } catch { } }
-  $hw = 0; $script:dv = $shell.Windows().FindWindowSW(0, $null, 8, [ref]$hw, 1); return $script:dv
-}
-function Say($o) { [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress)); [Console]::Out.Flush() }
-# Where did the press land? Only File Explorer windows and the desktop count.
-function Target($pt) {
-  $h = [FbW]::WindowFromPoint($pt); $top = [FbW]::GetAncestor($h, 2); $id = [uint32]0; [void][FbW]::GetWindowThreadProcessId($top, [ref]$id)
-  if (-not (IsExplorer $id)) { return $null }
-  $cls = [FbW]::Cls($top)
-  if ($cls -eq 'Progman' -or $cls -eq 'WorkerW') { return @{ desk = $true; top = $top } }
-  if ($cls -ne 'CabinetWClass' -and $cls -ne 'ExploreWClass') { return $null }
-  # in a File Explorer window, UI Automation can tell whether the press is on a file or on empty space
-  $item = $null
-  try { $el = $AE::FromPoint((New-Object System.Windows.Point($pt.X, $pt.Y))); for ($i = 0; $el -and $i -lt 4; $i++) { if ($el.Current.ControlType -eq $LI) { $item = $el; break }; $el = $walker.GetParent($el) } } catch { }
-  if (-not $item) { return $null }
-  return @{ desk = $false; top = $top; name = $item.Current.Name }
-}
-# Explorer selects a file the moment it is pressed, so the selection is what is being dragged.
-function Views($t) {
-  if ($t.desk) { return @(DeskView) }
-  return @(@($shell.Windows()) | Where-Object { $_.HWND -eq [int64]$t.top })
-}
-function Picked($t) {
-  foreach ($v in (Views $t)) {
-    $sel = @($v.Document.SelectedItems() | ForEach-Object { $_.Path })
-    if (-not $sel.Count) { continue }
-    if (-not $t.desk -and -not @($sel | Where-Object { (Split-Path $_ -Leaf) -eq $t.name -or [IO.Path]::GetFileNameWithoutExtension($_) -eq $t.name }).Count) { continue }  # another tab
-    return @($sel | Where-Object { (Test-Path -LiteralPath $_ -PathType Leaf) -and $_ -notmatch $skip } | ForEach-Object { Split-Path $_ -Leaf })
-  }
-  return @()
-}
-[void](DeskView); [void](IsExplorer 0)
-Say @{ t = 'ready' }
-$down = $false; $tg = $null; $names = $null; $sent = $false; $sx = 0; $sy = 0; $t0 = 0
-while ($true) {
-  $b = ([FbW]::GetAsyncKeyState(1) -band 0x8000) -ne 0
-  $pt = New-Object FbW+PT; [void][FbW]::GetCursorPos([ref]$pt)
-  if ($b -and -not $down) { $down = $true; $sx = $pt.X; $sy = $pt.Y; $sent = $false; $names = $null; $t0 = [Environment]::TickCount; $tg = $null; try { $tg = Target $pt } catch { } }
-  elseif ($b -and $tg -and -not $sent) {
-    # read the selection just after the press, before a lasso over empty space could select anything;
-    # 'pick' lets the app get ready, 'drag' shows the ring once the mouse moves
-    if ($null -eq $names) { if (([Environment]::TickCount - $t0) -ge 25) { try { $names = @(Picked $tg) } catch { $names = @() }; if ($names.Count) { Say @{ t = 'pick'; names = $names } } else { $tg = $null } } }
-    elseif ([Math]::Abs($pt.X - $sx) + [Math]::Abs($pt.Y - $sy) -gt 8) { $sent = $true; Say @{ t = 'drag'; names = $names } }
-  }
-  elseif (-not $b -and $down) { $down = $false; if ($sent -or $names.Count) { Say @{ t = 'up' } }; $tg = $null; $names = $null }
-  Start-Sleep -Milliseconds 15
-}
-`;
-  const enc = s => { const u = new Uint8Array(s.length * 2); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); u[2 * i] = c & 255; u[2 * i + 1] = c >> 8; } let b = ''; for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(b); };
-  const watcher = {
-    p: null, buf: '', fails: 0, waits: 0, state: 'off', readyT: 0,
-    async start() {
-      const d = shelf.d;
-      if (this.p || !shelf.on || flag.get('ring') === 'off') return this.show();
-      if (!desk.win) { this.state = 'platform'; return this.show(); }
-      const st = await d.permissions.state('full-access').catch(() => 'unavailable');
-      if (st !== 'granted') {
-        this.state = st; this.show();
-        // 'unavailable' can be passing, while the app signs in or learns its version: look again before giving up
-        if (st === 'unavailable' && this.waits++ < 8) setTimeout(() => this.start(), 2500);
-        return;
+  const RING_VERSION = '1';
+  const ring = {
+    on: () => flag.get('ring') === 'on',
+    dir: null,
+    async home() { if (!this.dir) this.dir = (await desk.d.os.homedir()) + '\\.filebench'; return this.dir; },
+    // which tools the ring shows for each kind of file, worked out by the same rules as the ring in this window
+    tools() {
+      const SAMPLE = { video: 'a.mp4', image: 'a.png', audio: 'a.mp3', pdf: 'a.pdf', text: 'a.txt', zip: 'a.zip', other: 'a.bin' }, rings = {};
+      for (const [k, name] of Object.entries(SAMPLE)) for (const n of [1, 2]) {
+        const items = Array.from({ length: n }, () => itemOf(name));
+        const list = ringFor(items).slice(0, 8);
+        for (const id of ['make-zip', 'hash-files', 'file-to-base64']) if (list.length < 4 && byId[id] && !list.includes(byId[id])) list.push(byId[id]);   // short rings get the general file tools
+        rings[k + (n > 1 ? ':n' : ':1')] = list.map(t => ({ id: t.id, name: t.name, cat: t.cat }));
       }
-      this.waits = 0; this.state = 'starting'; this.buf = '';
-      const p = this.p = d.childProcess.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', enc(PS)]);
-      p.stdout.on('data', c => { this.buf += c; let i; while ((i = this.buf.indexOf('\n')) >= 0) { const l = this.buf.slice(0, i).trim(); this.buf = this.buf.slice(i + 1); if (l) this.msg(l); } });
-      p.stderr.on('data', c => diag('helper error', String(c).slice(0, 300)));
-      const gone = () => { clearTimeout(this.readyT); if (this.p !== p) return; this.p = null; this.state = 'off'; this.show(); if (shelf.on && flag.get('ring') !== 'off' && ++this.fails < 5) setTimeout(() => this.start(), 3000 * this.fails); };
-      p.on('exit', c => { diag('helper exited', c); gone(); }); p.on('error', e => { diag('helper failed', e.message); gone(); });
-      // a helper that never says it is ready is stuck (slow antivirus scan, a policy prompt): end it, and gone() starts another
-      clearTimeout(this.readyT); this.readyT = setTimeout(() => { if (this.p === p && this.state === 'starting') { diag('helper did not start in 25 s'); p.kill().catch(nop); } }, 25e3);
-      this.show();
+      const ext = {};
+      for (const [e, m] of Object.entries(MIME)) ext[e] = m.startsWith('video/') ? 'video' : m.startsWith('image/') ? 'image' : m.startsWith('audio/') ? 'audio' : m === 'application/pdf' ? 'pdf' : m === 'application/zip' ? 'zip' : /^text\/|json|subrip/.test(m) ? 'text' : 'other';
+      return { v: 1, rings, ext };
     },
-    msg(l) {
-      let m; try { m = JSON.parse(l); } catch { return; }
-      if (m.t === 'drag' || m.t === 'ready') diag('helper', m);
-      if (m.t === 'ready') { clearTimeout(this.readyT); this.state = 'on'; this.fails = 0; this.show(); tray(); }
-      else if (m.t === 'pick') shelf.prep(m);
-      else if (m.t === 'drag') shelf.ring(m);
-      else if (m.t === 'up') { if (shelf.state !== 'ring') { shelf.prepped = null; shelf.prepP = null; } setTimeout(() => { shelf.endRing(); if (shelf.state === 'open' && !picked) hide(); }, 400); }
-    },
-    stop() { clearTimeout(this.readyT); const p = this.p; this.p = null; this.state = 'off'; p?.kill().catch(nop); this.show(); },
-    async enable() {   // from a click on the strip, or a pick in the tray menu
-      flag.set('ring', null); this.fails = 0;
-      const st = await shelf.d.permissions.request(['full-access', 'menu-bar']).catch(() => null);
-      if (st?.['full-access'] === 'denied') { this.state = 'denied'; this.show(); return; }
-      await refreshDisk(); await this.start(); tray();
-    },
-    show() {
-      ghost();
-      const el = $('#shst'); if (!el) return;
-      const off = flag.get('ring') === 'off', s = this.state;
-      if (s === 'platform') { el.textContent = 'Drop files on this strip.'; return; }
-      if (off) el.innerHTML = '<button data-act="enable">Show tools around dragged files</button>';
-      else if (s === 'on') el.innerHTML = '<span class="dot"></span>Ready: drag any file to see its tools';
-      else if (s === 'starting') el.textContent = 'Starting the drag ring…';
-      else if (s === 'denied') el.innerHTML = 'Drag ring is off. <button data-act="perm">Permissions</button>';
-      else if (s === 'unavailable') el.textContent = this.waits < 8 ? 'Waiting for the Claude app…' : 'The drag ring needs full access, which this setup doesn’t allow.';
-      else el.innerHTML = '<button data-act="enable">Turn on tools around dragged files</button>';
-      el.querySelectorAll('button').forEach(b => b.onclick = () => b.dataset.act === 'perm' ? shelf.d.permissions.manage().then(() => watcher.start()).catch(nop) : watcher.enable());
-    },
-  };
-
-  // ---------- start with Windows: copy the app's Start-menu shortcut into the Startup folder ----------
-  const APP = 'Filebench';
-  const startup = {
-    async dirs() { const r = await shelf.d.childProcess.exec('echo %APPDATA%|%PROGRAMDATA%'); const [a, p] = r.stdout.trim().split('|'); const sm = '\\Microsoft\\Windows\\Start Menu\\Programs'; return { user: a + sm, all: p + sm, dst: a + sm + '\\Startup\\' + APP + '.lnk' }; },
-    async find(dir, depth = 0) {
-      const es = await shelf.d.fs.readdir(dir).catch(() => []);
-      for (const e of es) if (e.isFile && e.name.toLowerCase() === (APP + '.lnk').toLowerCase()) return dir + '\\' + e.name;
-      if (depth < 2) for (const e of es) if (e.isDirectory && e.name !== 'Startup') { const f = await this.find(dir + '\\' + e.name, depth + 1); if (f) return f; }
-      return null;
-    },
-    async on() { try { return await shelf.d.fs.exists((await this.dirs()).dst); } catch { return false; } },
-    async enable() {   // quietly: only adds the shortcut, never removes one
-      try { const { user, all, dst } = await this.dirs(), d = shelf.d; if (await d.fs.exists(dst)) return true; const src = await this.find(user) || await this.find(all); if (!src) { diag('no Start menu shortcut found'); return false; } await d.fs.copyFile(src, dst); return true; }
-      catch (e) { diag('start with Windows failed', e.message); return false; }
-    },
-    async toggle() {
+    async writeTools() { const dir = await this.home(); await desk.d.fs.writeFile(dir + '\\tools.json', JSON.stringify(this.tools()), 'utf8'); },
+    // From a click. Needs full access this once: to write the program, build it and start it.
+    async install(btn) {
+      const d = desk.d, say = m => { if (btn) btn.textContent = m; };
+      let st;
+      try { st = await d.permissions.request(['full-access']); } catch (e) { return F.toast('Couldn’t ask for permission: ' + e.message.replace(/^[A-Z]+: /, '')); }
+      if (st['full-access'] !== 'granted') return F.toast(st['full-access'] === 'unavailable' ? 'This Claude setup doesn’t allow apps to set up programs, so the drag ring can’t be turned on here.' : 'The drag ring needs your OK to set itself up.');
+      await refreshDisk();
       try {
-        const { dst } = await this.dirs(), d = shelf.d;
-        if (await d.fs.exists(dst)) { await shelf.d.shell.trashItem(dst).catch(() => d.fs.rm(dst)); flag.set('boot', 'no'); F.toast('Filebench won’t start with Windows.'); }
-        else if (await this.enable()) { flag.set('boot', null); F.toast('Filebench will start with Windows, ready for drags.'); }
-        else F.toast('Couldn’t find Filebench’s Start menu shortcut, so it can’t start with Windows from here.');
-      } catch (e) { F.toast('Couldn’t change that: ' + e.message); }
-      tray();
+        say('Setting up…');
+        const dir = await this.home(), exe = dir + '\\FilebenchRing.exe', fs = d.fs, sh = d.childProcess;
+        await fs.mkdir(dir, { recursive: true });
+        const src = await fetch('ring.cs', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('couldn’t load ring.cs'); return r.text(); });
+        await fs.writeFile(dir + '\\ring.cs', src, 'utf8');
+        await this.writeTools();
+        if (await fs.exists(exe)) { await sh.exec(`"${exe}" --quit`).catch(nop); await new Promise(r => setTimeout(r, 400)); await sh.exec('taskkill /f /im FilebenchRing.exe').catch(nop); }
+        say('Building…');
+        const refs = ['Microsoft.CSharp.dll', 'System.Web.Extensions.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll', 'System.Core.dll'].map(r => '/r:' + r).join(' ');
+        const r = await sh.exec(`"%WINDIR%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe" /nologo /target:winexe /optimize /out:"${exe}" ${refs} "${dir}\\ring.cs"`, { timeout: 60000 });
+        if (r.code !== 0 || !(await fs.exists(exe))) throw new Error((r.stdout + r.stderr).split('\n').find(l => /error/i.test(l)) || 'the build failed');
+        // Explorer starts it, so it runs as an ordinary program that can add itself to startup
+        await sh.exec(`explorer.exe "${exe}"`).catch(nop);
+        await fs.writeFile(dir + '\\version', RING_VERSION, 'utf8');
+        flag.set('ring', 'on'); flag.set('setup', null);
+        F.toast('The drag ring is on. Start dragging any file on your desktop or in File Explorer.');
+        this.listen();
+      } catch (e) { F.toast('Couldn’t set up the drag ring: ' + e.message.replace(/^[A-Z]+: /, '')); }
+      if ($('#setup')) setupCard();
     },
+    async remove() {
+      try { const dir = await this.home(); await desk.d.childProcess.exec(`"${dir}\\FilebenchRing.exe" --uninstall`); } catch { }
+      flag.set('ring', null); F.toast('The drag ring is off and won’t start with Windows.'); if ($('#setup')) setupCard();
+    },
+    // a file dropped on the ring: open it in the tool it was dropped on
+    busy: false,
+    async take() {
+      if (this.busy || !ring.on() || !desk.disk) return;
+      this.busy = true;
+      try {
+        const fs = desk.d.fs, f = (await this.home()) + '\\inbox.json';
+        if (!(await fs.exists(f))) return;
+        const j = JSON.parse(await fs.readFile(f, 'utf8')); await fs.rm(f).catch(nop);
+        if (!j || Date.now() - (j.at || 0) > 10 * 60e3) return;
+        const files = [];
+        for (const p of j.paths || []) {
+          const name = p.split(/[\\/]/).pop();
+          try { files.push(new File([await fs.readFile(p)], name, { type: itemOf(name).type })); }
+          catch (e) { F.toast(e.message.startsWith('EFBIG') ? name + ' is too big to open from the ring. Drop it on this window instead.' : 'Couldn’t open ' + name + '.'); }
+        }
+        if (!files.length) return;
+        const t = j.tool && byId[j.tool], ok = t ? files.filter(x => accepts(t, x)) : [];
+        if (t && ok.length) goTool(t.id, ok);
+        else { pending = files; if (location.hash.length > 1) location.hash = ''; else home(); }
+      } catch (e) { F.toast('Couldn’t open the dropped file: ' + e.message.replace(/^[A-Z]+: /, '')); }
+      finally { this.busy = false; }
+    },
+    timer: 0,
+    listen() { if (this.timer) return; this.timer = setInterval(() => this.take(), 1000); addEventListener('focus', () => this.take()); this.take(); },
   };
-  function showDiag() {
-    $('#diag')?.remove();
-    const el = document.createElement('div'); el.id = 'diag'; el.className = 'pal';
-    el.innerHTML = `<div class="palbox diagbox" role="dialog" aria-label="Drag log"><h2>Drag log</h2><p>What the drag helper saw, newest last. A screenshot of this helps fix problems.</p><pre></pre><button class="btn" id="diagx">Close</button></div>`;
-    $('pre', el).textContent = JSON.parse(localStorage.getItem('fb.diag') || '[]').join('\n') || 'Nothing yet.';
-    document.body.append(el); $('#diagx').onclick = () => el.remove(); el.onclick = e => e.target === el && el.remove();
-  }
-  function trayIcon() {
-    const c = F.canvas(32, 32), x = c.getContext('2d');
-    x.fillStyle = '#e8251a'; x.beginPath(); x.roundRect(3, 5, 26, 22, 5); x.fill();
-    x.fillStyle = '#fff'; x.fillRect(3, 19, 26, 3);
-    return c.toDataURL('image/png');
-  }
-  async function tray() {
-    const d = shelf.d; if (!shelf.on || !d?.tray) return;
-    if ((await d.permissions.state('menu-bar').catch(() => '')) !== 'granted') return;
-    const win = desk.win, full = (await d.permissions.state('full-access').catch(() => '')) === 'granted';
-    const menu = [
-      { label: 'Open Filebench', click: () => { d.window.show().catch(nop); shelf.toWork(); } },
-      { label: 'Show the drop strip', type: 'checkbox', checked: flag.get('strip') === 'show', click: () => { flag.set('strip', flag.get('strip') === 'show' ? null : 'show'); d.window.show().catch(nop); if (shelf.state === 'work') shelf.park(); else { shelf.endRing(); ghost(); } tray(); } },
-      { type: 'separator' },
-      ...(win ? [{ label: 'Tools around dragged files', type: 'checkbox', checked: flag.get('ring') !== 'off' && !!watcher.p, click: () => { if (!full) return watcher.enable(); if (flag.get('ring') === 'off' || !watcher.p) { flag.set('ring', null); watcher.fails = 0; watcher.start().then(tray); } else { flag.set('ring', 'off'); watcher.stop(); tray(); } } },
-        { label: 'Start with Windows', type: 'checkbox', checked: await (full ? startup.on() : false), enabled: full, click: () => startup.toggle() }] : []),
-      { label: 'Show drag log', click: () => { d.window.show().catch(nop); shelf.toWork().then(showDiag); } },
-      { label: 'Turn off the drop shelf', click: () => { d.window.show().catch(nop); setMode(false); } },
-    ];
-    d.tray.set({ icon: trayIcon(), iconIsTemplate: false, title: APP, toolTip: watcher.state === 'on' ? 'Drag any file to see its tools' : 'Drop shelf', menu }).catch(nop);
-  }
   function drawIcon() {
     const c = F.canvas(256, 256), x = c.getContext('2d');
     x.fillStyle = '#0b0c0d'; x.beginPath(); x.roundRect(8, 8, 240, 240, 52); x.fill();
@@ -950,82 +674,70 @@ while ($true) {
     x.fillStyle = '#fff'; x.fillRect(52, 150, 152, 14); x.fillStyle = '#0b0c0d'; x.fillRect(52, 164, 152, 32);
     return c.toDataURL('image/png');
   }
-
-  // ---------- first run: one click sets up the drag ring ----------
-  let introUntil = 0;
-  async function permStates() {   // 'unavailable' can be passing while the app signs in, so give it a few seconds
-    let s = {}; for (let i = 0; i < 6; i++) { s = await desk.d.permissions.state().catch(() => ({})); if (s.overlay && s.overlay !== 'unavailable') break; await new Promise(r => setTimeout(r, 800)); } return s;
-  }
   async function refreshDisk() { desk.disk = !!desk.d?.fs && (await desk.d.permissions.state('full-access').catch(() => '')) === 'granted'; }
-  // The card on the home screen. Permissions can only be asked from a click, so this is the one click.
-  async function setupCard() {
-    const host = $('#setup'); if (!host || mode !== 'app' || shelf.on) return;
-    const resume = flag.get('resume') === '1'; if (!resume && flag.get('setup') === 'later') return;
-    const s = await permStates(); if (!$('#setup') || shelf.on) return;
-    const win = desk.win, full = s['full-access'], ov = s.overlay;
-    if (ov === 'unavailable') return;   // floating windows are off for this person: no shelf and no ring
-    const what = win ? 'drag ring' : 'drop shelf';
+  // The card on the home screen (Windows app only).
+  function setupCard() {
+    const host = $('#setup'); if (!host) return;
+    host.innerHTML = ''; host.onclick = null;
+    if (mode !== 'app' || !desk.win) return;
     let h;
-    if (ov === 'denied' || (win && full === 'denied')) h = `<div class="sx"><b>The ${what} is switched off</b><span>Filebench wasn’t allowed to ${ov === 'denied' ? 'float over other windows' : 'notice files you drag outside its window'}. You can allow it in the app’s permissions.</span></div><div class="go"><button class="btn pri" data-s="perm">Open permissions</button><button class="btn" data-s="later">Not now</button></div>`;
-    else h = `<div class="sx"><b>${resume ? 'Filebench was updated. Turn the ' + what + ' back on?' : 'Turn on the ' + what}</b><span>${win ? 'Start dragging any file on your desktop or in File Explorer and the tools for it appear around the cursor. Drop it on one and it opens, ready to go.' : 'A small always-on-top target: drop a file on it to see its tools.'} ${resume ? 'A new version needs your OK again.' : 'You’ll be asked once to allow it.'}${win && full === 'unavailable' ? ' This setup doesn’t allow full access, so you’ll get the drop shelf without the ring.' : ''}</span>
-        ${win && full !== 'unavailable' ? `<label class="chk"><input type="checkbox" id="sboot" ${flag.get('boot') === 'no' ? '' : 'checked'}>Start Filebench with Windows, so it’s always ready</label>` : ''}</div>
-      <div class="go"><button class="btn pri" data-s="on">Turn it on</button><button class="btn" data-s="later">Not now</button></div>`;
+    if (ring.on()) {
+      if (desk.disk) return;
+      // after an update Claude asks once more before the app may read files; the ring itself keeps running
+      h = `<div class="sx"><b>Open files from the drag ring</b><span>The ring is running. Filebench was updated, so Claude needs your OK once more before it can open the files you drop on the ring.</span></div>
+        <div class="go"><button class="btn pri" data-s="allow">Allow</button></div>`;
+    } else {
+      if (flag.get('setup') === 'later') return;
+      h = `<div class="sx"><b>Turn on the drag ring</b><span>Start dragging any file on your desktop or in File Explorer and the tools for it appear around the cursor. Drop it on one and Filebench opens with it, ready to go. The ring runs on its own and starts with Windows, even when Filebench is closed.</span></div>
+        <div class="go"><button class="btn pri" data-s="on">Turn it on</button><button class="btn" data-s="later">Not now</button></div>`;
+    }
     host.innerHTML = `<section class="setup"><div class="ringart" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>${h}</section>`;
     host.onclick = async e => {
-      const a = e.target.closest('[data-s]')?.dataset.s; if (!a) return;
-      if (a === 'later') { flag.set('setup', 'later'); flag.set('resume', null); host.innerHTML = ''; return F.toast('Turn it on any time with the ' + (win ? 'Drag ring' : 'Drop shelf') + ' button at the top.'); }
-      if (a === 'perm') { await desk.d.permissions.manage().catch(nop); return setupCard(); }
-      if (a === 'on') { const boot = $('#sboot')?.checked; flag.set('boot', boot === false ? 'no' : null); e.target.disabled = true; await enableRing(boot); e.target.disabled = false; }
+      const b = e.target.closest('[data-s]'), a = b?.dataset.s; if (!a) return;
+      if (a === 'later') { flag.set('setup', 'later'); host.innerHTML = ''; return F.toast('Turn it on any time with the Drag ring button at the top.'); }
+      b.disabled = true;
+      if (a === 'on') await ring.install(b);
+      if (a === 'allow') { await desk.d.permissions.request(['full-access']).catch(nop); await refreshDisk(); if (desk.disk) { ring.writeTools().catch(nop); ring.take(); } setupCard(); }
+      b.disabled = false;
     };
   }
-  // From a click: ask for floating windows (the shelf), full access (the drag helper) and the tray icon, then park as the shelf.
-  async function enableRing(boot) {
-    const d = desk.d; let st;
-    try { st = await d.permissions.request(desk.win ? ['overlay', 'full-access', 'menu-bar'] : ['overlay', 'menu-bar']); }
-    catch (e) { return F.toast('Couldn’t ask for permission: ' + e.message.replace(/^[A-Z]+: /, '')); }
-    if (st.overlay !== 'granted') { F.toast('The ' + (desk.win ? 'drag ring' : 'drop shelf') + ' needs permission to float over other windows.'); return setupCard(); }
-    flag.set('ring', null); flag.set('resume', null); flag.set('setup', null); watcher.fails = 0;
-    if (desk.win && boot && st['full-access'] === 'granted') await startup.enable();
-    await refreshDisk();
-    flag.set('intro', '1');   // after the switch, show the strip for a few seconds so it doesn't just vanish
-    await setMode(true);
-  }
-  function shelfUp() {   // the shelf is showing: start the drag helper and the tray icon
-    if (flag.get('intro') === '1') { flag.set('intro', null); introUntil = Date.now() + 8000; setTimeout(ghost, 8100); ghost(); }
-    watcher.start(); tray();
+  // the Drag ring button at the top
+  function ringMenu() {
+    if (!ring.on()) { flag.set('setup', null); if (view) location.hash = ''; else home(); return; }
+    $('#ringpop')?.remove();
+    const el = document.createElement('div'); el.id = 'ringpop'; el.className = 'pal';
+    el.innerHTML = `<div class="palbox diagbox" role="dialog" aria-label="Drag ring"><h2>The drag ring is on</h2><p>Start dragging any file on your desktop or in File Explorer and its tools appear around the cursor. Its icon in the taskbar’s tray can pause it or stop it starting with Windows.</p>
+      <div class="go"><button class="btn" data-r="rebuild">Set it up again</button><button class="btn" data-r="off">Turn it off</button><button class="btn pri" data-r="x">Close</button></div></div>`;
+    document.body.append(el);
+    el.onclick = async e => {
+      const a = e.target.closest('[data-r]')?.dataset.r; if (e.target === el || a === 'x') return el.remove(); if (!a) return;
+      el.remove(); if (a === 'off') ring.remove(); else ring.install();
+    };
   }
   route();
 
   // ---------- desktop app or window? ----------
+  // The tools work at once; the desktop features light up when Claude answers, without holding the page up.
   (async () => {
     let d = null;
-    if (window.claude?.use) d = await Promise.race([window.claude.use('desktop').catch(() => null), new Promise(r => setTimeout(() => r(null), 6000))]);
+    if (window.claude?.use) d = await Promise.race([window.claude.use('desktop').catch(() => null), new Promise(r => setTimeout(() => r(null), 8000))]);
     desk.d = d;
     if (!d?.window) {   // a browser, the artifact panel or a phone: Filebench is offered as a desktop app here
-      mode = 'web'; flag.set('shelf', null);
+      mode = 'web';
       const s = await installState(), b = $('#install');
       if (s === 'available' || s === 'installed') { b.hidden = false; b.textContent = s === 'installed' ? 'Open the app' : 'Install the app'; b.dataset.install = ''; }
-      if (!view) home(); else $('.lead')?.insertAdjacentHTML('afterend', webBar());
+      if (!view && !webOk()) home(); else $('.lead')?.insertAdjacentHTML('afterend', webBar());
       return;
     }
-    mode = 'app'; shelf.d = d; F.setDesktop(d); document.body.classList.add('app');
+    mode = 'app'; F.setDesktop(d); document.body.classList.add('app');
     d.app?.dock?.setIcon(drawIcon()).catch(nop);
+    // Older versions turned this window into a see-through strip. Make it an ordinary window again (this reloads it once).
+    for (const k of ['shelf', 'resume', 'intro', 'after', 'strip', 'boot', 'diag']) flag.set(k, null);
+    try { const { applied } = await d.window.getOptions(); if (applied.frame === false || applied.transparent || applied.alwaysOnTop) { await d.window.setOptions({ width: 1180, height: 800 }); return; } } catch { }
     desk.win = (await d.os.platform().catch(() => '')) === 'win32';
     await refreshDisk();
-    const b = $('#shelfbtn'); b.hidden = false; b.onclick = () => shelf.on ? shelf.park() : enableRing(flag.get('boot') !== 'no');
-    let want = flag.get('shelf') === '1';
-    if (want) { const s = await permStates(); if (s.overlay !== 'granted') { want = false; flag.set('shelf', null); flag.set('resume', '1'); } }   // a new version: ask again from the home screen
-    let applied = {}; try { ({ applied } = await d.window.getOptions()); } catch { }
-    const isShelf = applied.frame === false && !!applied.alwaysOnTop && !!applied.transparent && applied.resizable !== false && applied.roundedCorners !== true && !(applied.dragHeight > 0);
-    if (want !== isShelf) await setMode(want);
-    applyMode();
-    if (shelf.on) shelfUp();
-    if (!view) home();
-    const after = flag.get('after');   // hand-over from an older version of the shelf, which reloaded into the full window
-    if (after && !shelf.on) {
-      flag.set('after', null);
-      if (after === '__home') { const fs = await stash.take('__home'); if (location.hash.length > 1) { pending = fs; location.hash = ''; } else { home(); if (fs.length) showSuggest(fs); } }
-      else if (byId[after]) { if (view === after) { view = null; } location.hash === '#' + after ? open(byId[after]) : (location.hash = after); }
-    }
+    if (desk.win) { const b = $('#ringbtn'); b.hidden = false; b.onclick = ringMenu; }
+    setupCard();
+    if (ring.on() && desk.disk) { ring.writeTools().catch(nop); ring.listen(); }
   })();
 }

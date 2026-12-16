@@ -321,3 +321,7 @@ body.ghost #shelf{display:none}
 .cover.dn .hub .ext{font:800 11px Inter,sans-serif;letter-spacing:.04em;background:var(--red);color:#fff;border-radius:5px;padding:2px 7px}
 .cover.dn .hub.on{background:#22282d;border-color:#fff}
 @media(prefers-reduced-motion:reduce){.cover .seg,.cover.dn .hub{animation:none;transition:none}}
+#ringpop .palbox{padding:20px 22px 18px;max-width:460px}
+#ringpop h2{margin:0 0 6px;font:700 18px/1.2 "Inter Tight",sans-serif}
+#ringpop p{margin:0 0 14px;color:var(--mut,#5b6670);line-height:1.45}
+#ringpop .go{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}

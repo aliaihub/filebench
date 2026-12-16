@@ -14,23 +14,28 @@ Filebench is a Claude artifact. Install it from the Claude desktop app and it ge
 
 ## The drag ring (Windows)
 
-Start dragging any file on your desktop or in File Explorer. The best tools for that file appear in a ring around the cursor. Drop it on one and Filebench opens that tool with the file loaded.
+Start dragging any file on your desktop or in File Explorer. The best tools for that file appear in a ring around the cursor. Drop it on one and Filebench opens that tool with the file loaded. Drop it on the centre to see every tool, or drag past the ring to carry on as normal.
 
-To turn it on, click **Turn it on** on the home screen, or **Drag ring** at the top. Windows asks once for three permissions:
+The ring is a small program of its own ([`ring.cs`](ring.cs)). It starts with Windows and works whether or not Filebench is open.
 
-| Permission | Why |
-| --- | --- |
-| Floating window | The small, always-on-top shelf the ring comes from |
-| Full access | A small PowerShell helper that notices file drags outside the window; also lets results save straight to Downloads |
-| Menu bar / tray | The tray icon to open Filebench, show the strip, or turn things off |
+**Turning it on.** Click **Turn it on** on the home screen, or **Drag ring** at the top. Claude asks once for *full access*. Filebench then:
 
-With **Start Filebench with Windows** ticked (the default), it copies Filebench's Start menu shortcut into your Startup folder, so the ring is ready after each restart. You can turn this off from the tray icon.
+1. writes `ring.cs` to `%USERPROFILE%\.filebench`;
+2. builds it with the C# compiler that comes with Windows (`csc.exe` from .NET Framework 4), so nothing is downloaded;
+3. starts it.
 
-Once set up, Filebench parks as an invisible shelf. Nothing shows until you drag a file. To use the full window, click the tray icon and choose *Open Filebench*, or click ⤢ on the strip.
+The ring adds itself to *Start with Windows* (a `Filebench ring` value under `HKCU\…\Run`). Its tray icon can pause it, stop it starting with Windows, or quit it.
 
-**After an update.** Claude asks for permissions again whenever a new version of the app loads. Filebench notices this and shows *Filebench was updated. Turn the drag ring back on?*: one click turns it back on.
+**How the handoff works.** The ring only reads which files Explorer has selected. It never changes, moves or uploads them. When you drop a file on a tool, the ring:
 
-On macOS and Linux you get the drop shelf (a small always-on-top target) without the ring.
+1. writes the file paths and the tool to `.filebench\inbox.json`;
+2. opens Filebench from its Start menu shortcut.
+
+Filebench then reads the file and opens the tool. Filebench writes `.filebench\tools.json`, which tells the ring which tools to show for each kind of file.
+
+**After an update.** The ring keeps running. Claude asks for full access again whenever a new version of Filebench loads. Until then the home screen shows one **Allow** button, which Filebench needs before it can open files dropped on the ring.
+
+To remove it, click **Drag ring** → **Turn it off**, or run `%USERPROFILE%\.filebench\FilebenchRing.exe --uninstall`, then delete the folder.
 
 ## Files
 
@@ -39,7 +44,8 @@ On macOS and Linux you get the drop shelf (a small always-on-top target) without
 | `index.html` | Page, manifest (permissions), script order |
 | `core.js` | Shared helpers: library loading, saving, toasts, crop maths |
 | `t-media.js`, `t-image.js`, `t-pdf.js`, `t-text.js` | The tools, grouped by kind |
-| `main.js` | Home, tasks, recipes, the tool page, trim and crop editors, results, desktop app, shelf and drag ring |
+| `main.js` | Home, tasks, recipes, the tool page, trim and crop editors, results, desktop app, drag ring setup |
+| `ring.cs` | The desktop drag ring for Windows, built on your computer by Filebench |
 | `style.css` | All styles |
 | `lib/` | Bundled libraries, so the app works offline. Each falls back to a CDN copy if the bundled one fails to load. |
 
@@ -51,4 +57,4 @@ No build step: these files are served as they are.
 
 ## Running it locally
 
-Serve the folder over HTTP, for example `python -m http.server`, and open it in a browser. You get the browser version: everything except the shelf, the ring and saving straight to Downloads.
+Serve the folder over HTTP, for example `python -m http.server`, and open it in a browser. You get the browser version: everything except the desktop drag ring and saving straight to Downloads.
