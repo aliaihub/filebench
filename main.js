@@ -509,14 +509,50 @@
   };
   let depth = 0, picked = null, leaveT;
   const hide = () => { depth = 0; if (shelf.state === 'ring') return; picked = null; cover.hidden = true; cover.innerHTML = ''; shelf.collapse(); };
+  // The ring is a donut of rounded segments around the file, one per tool; small windows get a list instead.
+  const RG = { r0: 84, r1: 230 };
+  let geo = null;   // the drawn donut, for hit tests while ringing
+  const wrapName = (s, n = 14) => { const out = []; let l = ''; for (const w of s.split(' ')) { if (l && (l + ' ' + w).length > n) { out.push(l); l = w; } else l = l ? l + ' ' + w : w; } if (l) out.push(l); return out.slice(0, 3); };
+  const pol = (cx, cy, r, a) => (cx + Math.cos(a) * r).toFixed(1) + ' ' + (cy + Math.sin(a) * r).toFixed(1);
+  // one segment from angle a0 to a1, inset by s so a stroke of 2s with round joins gives it rounded corners
+  const sector = (cx, cy, a0, a1, r0, r1, s, gap) => {
+    const o0 = a0 + (gap / 2 + s) / r1, o1 = a1 - (gap / 2 + s) / r1, i0 = a0 + (gap / 2 + s) / r0, i1 = a1 - (gap / 2 + s) / r0, R1 = r1 - s, R0 = r0 + s;
+    return `M${pol(cx, cy, R1, o0)}A${R1} ${R1} 0 ${o1 - o0 > Math.PI ? 1 : 0} 1 ${pol(cx, cy, R1, o1)}L${pol(cx, cy, R0, i1)}A${R0} ${R0} 0 ${i1 - i0 > Math.PI ? 1 : 0} 0 ${pol(cx, cy, R0, i0)}Z`;
+  };
+  const hitAt = (x, y) => {
+    if (!geo) return null;
+    const dx = x - geo.cx, dy = y - geo.cy, d = Math.hypot(dx, dy);
+    if (d < geo.r0 - 4) return cover.querySelector('.hub');
+    if (d > geo.r1 + 18 || !geo.n) return null;
+    const T = 2 * Math.PI, i = Math.floor((((Math.atan2(dy, dx) - geo.start) % T) + T) % T / geo.span);
+    return cover.querySelectorAll('.seg')[i] || null;
+  };
   const showRing = (items, x, y, o = {}) => {
-    const fl = shelf.floating(), ring = ringFor(items), W = innerWidth, H = innerHeight, R = o.R || Math.min(170, Math.max(110, Math.min(W, H) / 3.2)), cur = !fl && view && byId[view];
+    const fl = shelf.floating(), ring = ringFor(items), W = innerWidth, H = innerHeight, cur = !fl && view && byId[view];
     const fits = !fl && !!(dropTo && (!cur || cur.kind === 'text' || !cur.accept || !items.length || items.some(i => !i.type && !i.name) || items.every(i => accepts(cur, i))));
     const here = o.hub || (fl ? 'Open Filebench' : fits && cur ? (cur.kind === 'text' ? 'Open in ' : 'Add to ') + cur.name : 'Show all tools');
-    const cx = o.R ? x : Math.min(Math.max(x || W / 2, R + 90), W - R - 90), cy = o.R ? y : Math.min(Math.max(y || H / 2, R + 34), H - R - 34), small = !o.R && (W < 2 * R + 200 || H < 2 * R + 80);
-    cover.classList.toggle('list', small);
-    cover.innerHTML = `<div class="hub" data-hub style="${small ? '' : `left:${cx}px;top:${cy}px`}"><strong>${o.title || (picked ? 'Pick a tool' : 'Drop here')}</strong><span>${E(here)}</span></div>` +
-      ring.map((t, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / Math.max(ring.length, 1); return `<div class="tgt" data-tool="${t.id}" ${picked ? 'role="button" tabindex="0"' : ''} style="${small ? '' : `left:${cx + Math.cos(a) * R}px;top:${cy + Math.sin(a) * R}px`}">${E(t.name)}</div>`; }).join('');
+    const r1 = o.R ? RG.r1 : Math.round(Math.min(230, Math.max(175, Math.min(W, H) / 2.7))), r0 = o.R ? RG.r0 : 80;
+    const small = !o.R && (W < 2 * r1 + 40 || H < 2 * r1 + 40);
+    const cx = o.R ? x : Math.min(Math.max(x || W / 2, r1 + 16), W - r1 - 16), cy = o.R ? y : Math.min(Math.max(y || H / 2, r1 + 16), H - r1 - 16);
+    const one = items.length === 1 && items[0].name, ext = one && one.includes('.') ? one.split('.').pop().slice(0, 5).toUpperCase() : '';
+    const hub = `<div class="hub" data-hub style="${small ? '' : `left:${cx}px;top:${cy}px;width:${2 * (r0 - 8)}px;height:${2 * (r0 - 8)}px`}">${ext && !small ? `<b class="ext">${E(ext)}</b>` : ''}<strong>${E(o.title || (picked ? 'Pick a tool' : 'Drop here'))}</strong><span>${E(here)}</span></div>`;
+    cover.classList.toggle('list', small); cover.classList.toggle('dn', !small);
+    if (small) {
+      geo = null;
+      cover.innerHTML = hub + ring.map(t => `<div class="tgt" data-tool="${t.id}" ${picked ? 'role="button" tabindex="0"' : ''}>${E(t.name)}</div>`).join('');
+      cover.hidden = false; return;
+    }
+    const n = ring.length, span = 2 * Math.PI / Math.max(n, 1), start = -Math.PI / 2 - span / 2, rm = (r0 + r1) / 2 + 4;
+    geo = { cx, cy, r0, r1, n, span, start };
+    const segs = ring.map((t, i) => {
+      const a0 = start + i * span, am = a0 + span / 2, mx = cx + Math.cos(am) * rm, my = cy + Math.sin(am) * rm;
+      const lines = wrapName(t.name), lh = 17, bt = my - (28 + lines.length * lh) / 2;
+      return `<g class="tgt seg c-${t.cat}" data-tool="${t.id}" ${picked ? 'role="button" tabindex="0"' : ''} aria-label="${E(t.name)}" style="transform-origin:${cx}px ${cy}px;animation-delay:${i * 22}ms">` +
+        `<path d="${sector(cx, cy, a0, a0 + span, r0, r1, 12, 8)}"/>` +
+        `<g class="si" transform="translate(${(mx - 11).toFixed(1)} ${bt.toFixed(1)}) scale(.917)">${ICON[t.cat] || ICON.files}</g>` +
+        `<text x="${mx.toFixed(1)}" y="${(bt + 40).toFixed(1)}">${lines.map((l, k) => `<tspan x="${mx.toFixed(1)}" dy="${k ? lh : 0}">${E(l)}</tspan>`).join('')}</text></g>`;
+    }).join('');
+    cover.innerHTML = `<svg class="donut" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${segs}</svg>` + hub;
     cover.hidden = false;
   };
   // files landed on a target (tool id), on the hub, or on the page
@@ -536,9 +572,10 @@
   addEventListener('dragleave', e => { if (hasFiles(e) && --depth <= 0) { depth = 0; clearTimeout(leaveT); leaveT = setTimeout(() => depth <= 0 && hide(), shelf.floating() ? 250 : 0); } });
   addEventListener('dragover', e => {
     if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    if (shelf.state === 'ring') return;   // while ringing, track() marks the tool under the cursor
     const tg = e.target.closest?.('[data-tool],[data-hub]'); cover.querySelectorAll('.on').forEach(x => x !== tg && x.classList.remove('on')); tg?.classList.add('on');
   });
-  addEventListener('drop', e => { e.preventDefault(); clearTimeout(leaveT); const tg = e.target.closest?.('[data-tool],[data-hub]'), fs = [...(e.dataTransfer?.files || [])]; hide(); if (fs.length) land(fs, tg); });
+  addEventListener('drop', e => { e.preventDefault(); clearTimeout(leaveT); const tg = e.target.closest?.('[data-tool],[data-hub]') || (shelf.state === 'ring' ? shelf.over : null), fs = [...(e.dataTransfer?.files || [])]; hide(); if (fs.length) land(fs, tg); });
   addEventListener('dragend', hide);
   cover.addEventListener('click', e => { if (!picked) return; const tg = e.target.closest('[data-tool],[data-hub]'), fs = picked; hide(); if (tg) land(fs, tg); });
   cover.addEventListener('keydown', e => { if (picked && e.key === 'Enter') e.target.click(); });
@@ -554,7 +591,7 @@
   //  work  - a tool is open, in a normal-sized window.
   // A small PowerShell helper (needs full access) notices file drags that start in Explorer or on the desktop.
   const SMALL = [260, 156], BIG = [340, 480], RING = 560, WORK = [1120, 760];
-  const SHELF_OPTS = { frame: false, transparent: true, alwaysOnTop: true, hasShadow: false, resizable: true, width: SMALL[0], height: SMALL[1] };
+  const SHELF_OPTS = { frame: false, transparent: true, alwaysOnTop: true, hasShadow: false, resizable: true, roundedCorners: false, dragHeight: 0, width: SMALL[0], height: SMALL[1] };
   const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif', svg: 'image/svg+xml',
     mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo', wmv: 'video/x-ms-wmv',
     mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac',
@@ -577,7 +614,7 @@
     return b;
   }
   const shelf = {
-    on: false, d: null, state: 'idle', corner: 'bottom_right', home: null, b: null, poll: 0, until: 0, over: null, busy: false,
+    on: false, d: null, state: 'idle', corner: 'bottom_right', home: null, b: null, poll: 0, until: 0, over: null, busy: false, moved: false, prepped: null, prepP: null,
     floating() { return this.on && this.state !== 'work'; },
     async corner_() {
       try {
@@ -590,17 +627,42 @@
     async expand() { if (this.state !== 'idle') return; await this.remember(); this.state = 'open'; this.corner = await this.corner_(); const r = await this.d.window.place({ pin: this.corner, width: BIG[0], height: BIG[1] }).catch(e => diag('expand failed', e.message)); diag('expand', r); },
     collapse() { if (this.state !== 'open') return; this.state = 'idle'; ghost(); this.d.window.place({ pin: this.corner, width: SMALL[0], height: SMALL[1] }).catch(nop); },
     async pick(fs) { if (!fs.length) return; await this.expand(); picked = fs; showRing(fs.map(f => ({ name: f.name, type: f.type }))); },
+    // A file was pressed on the desktop / in Explorer: while the shelf is invisible, move it under the cursor
+    // now, so that if the press turns into a drag the ring only has to appear.
+    prep(m) {
+      const names = [].concat(m.names || []).filter(Boolean);
+      if (this.state !== 'idle' || !names.length || flag.get('ring') === 'off' || !ghosted() || !ringFor(names.map(itemOf)).length) return;
+      const key = names.join('\n'), d = this.d;
+      const run = this.prepP = (async () => {
+        try {
+          const p = await d.screen.getCursorScreenPoint();
+          if (this.prepP !== run || this.state !== 'idle') return;
+          if (!this.moved) await this.remember();
+          this.moved = true;
+          const b = await boundsTo(d, { x: Math.round(p.x - RING / 2), y: Math.round(p.y - RING / 2), width: RING, height: RING });
+          if (this.prepP === run) this.prepped = { key, p, b };
+        } catch (e) { diag('prep failed', e.message); }
+      })();
+    },
     // a file drag started on the desktop / in Explorer
     async ring(m) {
       const names = [].concat(m.names || []).filter(Boolean);
       if (this.state !== 'idle' || !names.length || flag.get('ring') === 'off') return;
       if (!ringFor(names.map(itemOf)).length) return;
-      const d = this.d; await this.remember(); this.state = 'ring'; document.body.classList.remove('ghost');
+      if (this.prepP) await this.prepP;
+      if (this.state !== 'idle') return;
+      const d = this.d, ready = this.prepped?.key === names.join('\n') ? this.prepped : null; this.prepped = null;
+      if (!ready && !this.moved) await this.remember();
+      this.state = 'ring'; document.body.classList.remove('ghost');
       try {
-        const p = await d.screen.getCursorScreenPoint();
-        await d.window.setIgnoreMouseEvents(true, { forward: true });
-        const b = this.b = await boundsTo(d, { x: Math.round(p.x - RING / 2), y: Math.round(p.y - RING / 2), width: RING, height: RING });
-        diag('ring', names, 'cursor', p, 'window', b);
+        let p, b;
+        if (ready) { ({ p, b } = ready); this.b = b; }
+        else {
+          p = await d.screen.getCursorScreenPoint(); this.moved = true;
+          [, b] = await Promise.all([d.window.setIgnoreMouseEvents(true, { forward: true }), boundsTo(d, { x: Math.round(p.x - RING / 2), y: Math.round(p.y - RING / 2), width: RING, height: RING })]);
+          this.b = b;
+        }
+        diag('ring', names, ready ? 'prepared' : 'cold', 'cursor', p, 'window', b);
         if (this.state !== 'ring') return;
         document.body.classList.add('ringing');
         showRing(names.map(itemOf), p.x - b.x, p.y - b.y, { R: 205, title: names.length > 1 ? names.length + ' files' : names[0], hub: 'Drop on a tool, or keep dragging' });
@@ -614,16 +676,21 @@
       if (this.busy || this.state !== 'ring') return; this.busy = true;
       try {
         const p = await this.d.screen.getCursorScreenPoint(), x = p.x - this.b.x, y = p.y - this.b.y;
-        const hit = [...cover.querySelectorAll('.tgt')].find(t => { const r = t.getBoundingClientRect(); return x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6; }) || null;
-        if (hit !== this.over && this.state === 'ring') { this.over = hit; cover.querySelectorAll('.tgt').forEach(t => t.classList.toggle('on', t === hit)); await this.d.window.setIgnoreMouseEvents(!hit, { forward: true }); }
+        const hit = hitAt(x, y);
+        if (hit !== this.over && this.state === 'ring') { this.over = hit; cover.querySelectorAll('.tgt,.hub').forEach(t => t.classList.toggle('on', t === hit)); await this.d.window.setIgnoreMouseEvents(!hit, { forward: true }); }
       } catch { } finally { this.busy = false; }
     },
     stopRing() { clearInterval(this.poll); clearTimeout(this.until); document.body.classList.remove('ringing'); cover.hidden = true; cover.innerHTML = ''; wasGhost = null; this.d.window.setIgnoreMouseEvents(false).catch(nop); },
     async endRing(force) {
       if (this.state !== 'ring' && !force) return;
       this.stopRing(); this.state = 'idle'; depth = 0; picked = null; ghost();
+      if (!ghosted()) await this.unmove();   // while invisible it can stay where it is, ready for the next drag
+    },
+    // back to the parked strip's place
+    async unmove() {
+      if (!this.moved) return; this.moved = false; this.prepped = null;
       if (this.home) await boundsTo(this.d, this.home).catch(nop);
-      else await this.d.window.place({ anchor: 'bottom_right', margin: 24, width: SMALL[0], height: SMALL[1] }).catch(nop);
+      else await this.d.window.place({ pin: this.corner, width: SMALL[0], height: SMALL[1] }).catch(nop);
     },
     async toWork() {
       if (this.state === 'ring') this.stopRing();
@@ -632,7 +699,7 @@
       await this.d.window.place({ anchor: 'center', width: WORK[0], height: WORK[1] }).catch(nop);
     },
     async park() {
-      this.state = 'idle'; flag.set('work', null); paint();
+      this.state = 'idle'; this.moved = false; this.prepped = null; flag.set('work', null); paint();
       if (this.home) await this.d.window.setBounds(this.home).catch(nop);
       else await this.d.window.place({ anchor: 'bottom_right', margin: 24, width: SMALL[0], height: SMALL[1] }).catch(nop);
     },
@@ -659,7 +726,7 @@
   let wasGhost = null;
   function ghost() {
     const g = ghosted(); document.body.classList.toggle('ghost', g);
-    if (g !== wasGhost && shelf.d && shelf.state === 'idle') { wasGhost = g; shelf.d.window.setIgnoreMouseEvents(g, { forward: true }).catch(nop); }
+    if (g !== wasGhost && shelf.d && shelf.state === 'idle') { wasGhost = g; shelf.d.window.setIgnoreMouseEvents(g, { forward: true }).catch(nop); if (!g) shelf.unmove(); }
     if (shelf.state !== 'idle') wasGhost = null;
   }
   function paint() {
@@ -715,12 +782,20 @@ $LI = [System.Windows.Automation.ControlType]::ListItem
 $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
 $shell = New-Object -ComObject Shell.Application
 $skip = '\.(lnk|url|ini)$'
+$ex = @{}; $exAt = -99999; $dv = $null
+function IsExplorer($id) {   # cached: Get-Process is slow
+  if ([Environment]::TickCount - $script:exAt -gt 5000) { $script:ex = @{}; Get-Process explorer | ForEach-Object { $script:ex[[uint32]$_.Id] = 1 }; $script:exAt = [Environment]::TickCount }
+  return $script:ex.ContainsKey([uint32]$id)
+}
+function DeskView {   # cached: the desktop's view, found again if Explorer restarted
+  if ($script:dv) { try { if ($script:dv.Document.Folder) { return $script:dv } } catch { } }
+  $hw = 0; $script:dv = $shell.Windows().FindWindowSW(0, $null, 8, [ref]$hw, 1); return $script:dv
+}
 function Say($o) { [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress)); [Console]::Out.Flush() }
 # Where did the press land? Only File Explorer windows and the desktop count.
 function Target($pt) {
   $h = [FbW]::WindowFromPoint($pt); $top = [FbW]::GetAncestor($h, 2); $id = [uint32]0; [void][FbW]::GetWindowThreadProcessId($top, [ref]$id)
-  $pr = Get-Process -Id $id
-  if (-not $pr -or $pr.ProcessName -ne 'explorer') { return $null }
+  if (-not (IsExplorer $id)) { return $null }
   $cls = [FbW]::Cls($top)
   if ($cls -eq 'Progman' -or $cls -eq 'WorkerW') { return @{ desk = $true; top = $top } }
   if ($cls -ne 'CabinetWClass' -and $cls -ne 'ExploreWClass') { return $null }
@@ -732,7 +807,7 @@ function Target($pt) {
 }
 # Explorer selects a file the moment it is pressed, so the selection is what is being dragged.
 function Views($t) {
-  if ($t.desk) { $hw = 0; return @($shell.Windows().FindWindowSW(0, $null, 8, [ref]$hw, 1)) }
+  if ($t.desk) { return @(DeskView) }
   return @(@($shell.Windows()) | Where-Object { $_.HWND -eq [int64]$t.top })
 }
 function Picked($t) {
@@ -744,6 +819,7 @@ function Picked($t) {
   }
   return @()
 }
+[void](DeskView); [void](IsExplorer 0)
 Say @{ t = 'ready' }
 $down = $false; $tg = $null; $names = $null; $sent = $false; $sx = 0; $sy = 0; $t0 = 0
 while ($true) {
@@ -751,12 +827,13 @@ while ($true) {
   $pt = New-Object FbW+PT; [void][FbW]::GetCursorPos([ref]$pt)
   if ($b -and -not $down) { $down = $true; $sx = $pt.X; $sy = $pt.Y; $sent = $false; $names = $null; $t0 = [Environment]::TickCount; $tg = $null; try { $tg = Target $pt } catch { } }
   elseif ($b -and $tg -and -not $sent) {
-    # read the selection just after the press, before a lasso over empty space could select anything
-    if ($null -eq $names -and ([Environment]::TickCount - $t0) -ge 40) { try { $names = @(Picked $tg) } catch { $names = @() }; if (-not $names.Count) { $tg = $null } }
-    elseif ($names.Count -and [Math]::Abs($pt.X - $sx) + [Math]::Abs($pt.Y - $sy) -gt 20) { $sent = $true; Say @{ t = 'drag'; names = $names } }
+    # read the selection just after the press, before a lasso over empty space could select anything;
+    # 'pick' lets the app get ready, 'drag' shows the ring once the mouse moves
+    if ($null -eq $names) { if (([Environment]::TickCount - $t0) -ge 25) { try { $names = @(Picked $tg) } catch { $names = @() }; if ($names.Count) { Say @{ t = 'pick'; names = $names } } else { $tg = $null } } }
+    elseif ([Math]::Abs($pt.X - $sx) + [Math]::Abs($pt.Y - $sy) -gt 8) { $sent = $true; Say @{ t = 'drag'; names = $names } }
   }
-  elseif (-not $b -and $down) { $down = $false; if ($sent) { Say @{ t = 'up' } }; $tg = $null }
-  Start-Sleep -Milliseconds 30
+  elseif (-not $b -and $down) { $down = $false; if ($sent -or $names.Count) { Say @{ t = 'up' } }; $tg = $null; $names = $null }
+  Start-Sleep -Milliseconds 15
 }
 `;
   const enc = s => { const u = new Uint8Array(s.length * 2); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); u[2 * i] = c & 255; u[2 * i + 1] = c >> 8; } let b = ''; for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(b); };
@@ -785,10 +862,11 @@ while ($true) {
     },
     msg(l) {
       let m; try { m = JSON.parse(l); } catch { return; }
-      if (m.t !== 'up') diag('helper', m);
+      if (m.t === 'drag' || m.t === 'ready') diag('helper', m);
       if (m.t === 'ready') { clearTimeout(this.readyT); this.state = 'on'; this.fails = 0; this.show(); tray(); }
+      else if (m.t === 'pick') shelf.prep(m);
       else if (m.t === 'drag') shelf.ring(m);
-      else if (m.t === 'up') setTimeout(() => { shelf.endRing(); if (shelf.state === 'open' && !picked) hide(); }, 400);
+      else if (m.t === 'up') { if (shelf.state !== 'ring') { shelf.prepped = null; shelf.prepP = null; } setTimeout(() => { shelf.endRing(); if (shelf.state === 'open' && !picked) hide(); }, 400); }
     },
     stop() { clearTimeout(this.readyT); const p = this.p; this.p = null; this.state = 'off'; p?.kill().catch(nop); this.show(); },
     async enable() {   // from a click on the strip, or a pick in the tray menu
@@ -938,7 +1016,7 @@ while ($true) {
     let want = flag.get('shelf') === '1';
     if (want) { const s = await permStates(); if (s.overlay !== 'granted') { want = false; flag.set('shelf', null); flag.set('resume', '1'); } }   // a new version: ask again from the home screen
     let applied = {}; try { ({ applied } = await d.window.getOptions()); } catch { }
-    const isShelf = applied.frame === false && !!applied.alwaysOnTop && !!applied.transparent && applied.resizable !== false;
+    const isShelf = applied.frame === false && !!applied.alwaysOnTop && !!applied.transparent && applied.resizable !== false && applied.roundedCorners !== true && !(applied.dragHeight > 0);
     if (want !== isShelf) await setMode(want);
     applyMode();
     if (shelf.on) shelfUp();
