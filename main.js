@@ -654,7 +654,7 @@
     // a file dropped on the ring: open it in the tool it was dropped on
     busy: false,
     async take() {
-      if (this.busy || !ring.on() || !desk.disk) return;
+      if (this.busy || !desk.disk) return;
       this.busy = true;
       try {
         const fs = desk.d.fs, f = (await this.home()) + '\\inbox.json';
@@ -684,6 +684,13 @@
     x.fillStyle = '#fff'; x.fillRect(52, 150, 152, 14); x.fillStyle = '#0b0c0d'; x.fillRect(52, 164, 152, 32);
     return c.toDataURL('image/png');
   }
+  // Once Filebench may read files: find a ring that is already installed, keep its tools current, and watch for drops.
+  async function ready() {
+    if (!desk.win || !desk.disk) return;
+    if (!ring.on()) { try { if (await desk.d.fs.exists((await ring.home()) + '\\FilebenchRing.exe')) flag.set('ring', 'on'); } catch { } }
+    if (!ring.on()) return;
+    ring.writeTools().catch(nop); ring.listen(); ring.update().catch(nop);
+  }
   async function refreshDisk() { desk.disk = !!desk.d?.fs && (await desk.d.permissions.state('full-access').catch(() => '')) === 'granted'; }
   // The card on the home screen (Windows app only).
   function setupCard() {
@@ -707,7 +714,7 @@
       if (a === 'later') { flag.set('setup', 'later'); host.innerHTML = ''; return F.toast('Turn it on any time with the Drag ring button at the top.'); }
       b.disabled = true;
       if (a === 'on') await ring.install(b);
-      if (a === 'allow') { await desk.d.permissions.request(['full-access']).catch(nop); await refreshDisk(); if (desk.disk) { ring.writeTools().catch(nop); ring.take(); ring.update().catch(nop); } setupCard(); }
+      if (a === 'allow') { await desk.d.permissions.request(['full-access']).catch(nop); await refreshDisk(); await ready(); setupCard(); }
       b.disabled = false;
     };
   }
@@ -745,9 +752,15 @@
     for (const k of ['shelf', 'resume', 'intro', 'after', 'strip', 'boot', 'diag']) flag.set(k, null);
     try { const { applied } = await d.window.getOptions(); if (applied.frame === false || applied.transparent || applied.alwaysOnTop) { await d.window.setOptions({ width: 1180, height: 800 }); return; } } catch { }
     desk.win = (await d.os.platform().catch(() => '')) === 'win32';
+    if (desk.win) {
+      // On Windows Filebench asks for full access as it opens (Claude asks again only after an update), so files
+      // dropped on the ring open without an extra click. A "Don't allow" is kept, and then it never asks here.
+      let st = ''; for (let i = 0; i < 6; i++) { st = await d.permissions.state('full-access').catch(() => ''); if (st && st !== 'unavailable') break; await new Promise(r => setTimeout(r, 700)); }
+      if (st === 'prompt' && document.visibilityState === 'visible') await d.permissions.request(['full-access']).catch(nop);
+    }
     await refreshDisk();
+    await ready();
     if (desk.win) { const b = $('#ringbtn'); b.hidden = false; b.onclick = ringMenu; }
     setupCard();
-    if (ring.on() && desk.disk) { ring.writeTools().catch(nop); ring.listen(); ring.update().catch(nop); }
   })();
 }
