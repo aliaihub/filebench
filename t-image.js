@@ -7,11 +7,25 @@
   const iw = i => i.naturalWidth || i.width, ih = i => i.naturalHeight || i.height;
 
   F.add({ id: 'compress-images', cat: 'image', name: 'Compress images', d: 'Make photos much smaller with no visible loss. Shows the saving for each file.', kw: 'shrink reduce size optimize jpeg webp', accept: I, multi: true,
-    opts: [{ k: 'q', l: 'Quality', t: 'range', v: 72, min: 30, max: 95 }, { k: 'max', l: 'Largest side', t: 'sel', v: '2560', o: [['0', 'Keep size'], ['3840', '3840 px'], ['2560', '2560 px'], ['1920', '1920 px'], ['1280', '1280 px']] }, { ...outFmt, v: 'jpg', o: [['jpg', 'JPEG'], ['webp', 'WebP (smallest)'], ['same', 'Same as original']] }],
-    async run(f, o) {
-      const i = await F.bitmap(f), k = +o.max ? Math.min(1, +o.max / Math.max(iw(i), ih(i))) : 1;
-      let e = F.fmtOf(f, o.fmt); if (e === 'png' && o.fmt === 'same') e = 'webp';
-      const b = await F.toBlob(draw(i, iw(i) * k, ih(i) * k), e, +o.q / 100);
+    opts: [{ k: 'target', l: 'Aim for', t: 'sel', v: '', o: [['', 'A quality level'], ['200', 'Under 200 KB each'], ['500', 'Under 500 KB each'], ['1000', 'Under 1 MB each'], ['2000', 'Under 2 MB each']] },
+      { k: 'q', l: 'Quality', t: 'range', v: 72, min: 30, max: 95, show: o => !o.target }, { k: 'max', l: 'Largest side', t: 'sel', v: '2560', o: [['0', 'Keep size'], ['3840', '3840 px'], ['2560', '2560 px'], ['1920', '1920 px'], ['1280', '1280 px']] }, { ...outFmt, v: 'jpg', o: [['jpg', 'JPEG'], ['webp', 'WebP (smallest)'], ['same', 'Same as original']] }],
+    async run(f, o, p) {
+      const i = await F.bitmap(f); let k = +o.max ? Math.min(1, +o.max / Math.max(iw(i), ih(i))) : 1;
+      let e = F.fmtOf(f, o.fmt); if (e === 'png') e = o.fmt === 'same' || o.target ? 'webp' : e;
+      let b;
+      if (o.target) { // find the best quality that fits; shrink the picture only if even low quality is too big
+        const lim = +o.target * 1024, lab = (+o.target >= 1000 ? o.target / 1000 + ' MB' : o.target + ' KB');
+        if (f.size <= lim) return { name: f.name, blob: f, note: 'Already under ' + lab + ', so the original is kept.' };
+        let shrunk = false;
+        for (let step = 0; step < 6 && !b; step++) {
+          const c = draw(i, iw(i) * k, ih(i) * k); let lo = .3, hi = .92, best = null;
+          for (let n = 0; n < 6; n++) { const q = (lo + hi) / 2, t = await F.toBlob(c, e, q); if (t.size <= lim) { best = t; lo = q; } else hi = q; }
+          if (best) b = best; else { k *= .8; shrunk = true; } p?.((step + 1) / 6);
+        }
+        if (!b) throw new Error('Could not get ' + f.name + ' under ' + lab + '.');
+        return { name: F.rename(f.name, e, 'small'), blob: b, note: shrunk ? 'Made ' + Math.round(iw(i) * k) + '×' + Math.round(ih(i) * k) + ' px to fit.' : '' };
+      }
+      b = await F.toBlob(draw(i, iw(i) * k, ih(i) * k), e, +o.q / 100);
       if (b.size >= f.size) return { name: f.name, blob: f, note: 'Already as small as it gets at this quality; the original is kept.' };
       return { name: F.rename(f.name, e, 'small'), blob: b };
     } });
@@ -36,15 +50,10 @@
       const k = o.mode === 'pct' ? +o.pct / 100 : +o.n / Math.max(W, H); if (!(k > 0)) throw new Error('Enter a size above zero.');
       return out(f, draw(i, W * k, H * k), o, Math.round(W * k) + 'x' + Math.round(H * k));
     } });
-  F.add({ id: 'crop-images', cat: 'image', name: 'Crop images', d: 'Crop to square, story, portrait or widescreen, or to exact pixels, in bulk.', kw: 'square instagram aspect ratio trim', accept: I, multi: true,
-    opts: [{ k: 'ar', l: 'Shape', t: 'sel', v: '1:1', o: [['1:1', 'Square 1:1'], ['4:5', 'Portrait 4:5'], ['9:16', 'Story 9:16'], ['16:9', 'Wide 16:9'], ['3:2', 'Photo 3:2'], ['custom', 'Custom area']] },
-      { k: 'pos', l: 'Keep', t: 'sel', v: 'c', o: [['c', 'Centre'], ['s', 'Left / top'], ['e', 'Right / bottom']], show: o => o.ar !== 'custom' },
-      { k: 'x', l: 'Left (px)', t: 'num', v: 0, show: o => o.ar === 'custom' }, { k: 'y', l: 'Top (px)', t: 'num', v: 0, show: o => o.ar === 'custom' },
-      { k: 'cw', l: 'Width (px)', t: 'num', v: 800, show: o => o.ar === 'custom' }, { k: 'ch', l: 'Height (px)', t: 'num', v: 800, show: o => o.ar === 'custom' }, outFmt],
+  F.add({ id: 'crop-images', cat: 'image', name: 'Crop images', d: 'Crop to square, story, portrait or widescreen: drag the box, and the same crop applies to every photo.', kw: 'square instagram aspect ratio trim', accept: I, multi: true, pv: 'crop',
+    opts: [{ k: 'ar', l: 'Shape', t: 'sel', v: '1:1', o: [['1:1', 'Square 1:1'], ['4:5', 'Portrait 4:5'], ['9:16', 'Story 9:16'], ['16:9', 'Wide 16:9'], ['3:2', 'Photo 3:2'], ['free', 'Any shape']] }, { k: 'box', t: 'hid', v: '' }, outFmt],
     async run(f, o) {
-      const i = await F.bitmap(f), W = iw(i), H = ih(i); let r;
-      if (o.ar === 'custom') r = [+o.x, +o.y, Math.min(+o.cw, W - o.x), Math.min(+o.ch, H - o.y)];
-      else { const [a, b] = o.ar.split(':').map(Number); let cw = W, ch = W * b / a; if (ch > H) { ch = H; cw = H * a / b; } const k = { c: .5, s: 0, e: 1 }[o.pos]; r = [(W - cw) * k, (H - ch) * k, cw, ch]; }
+      const i = await F.bitmap(f), W = iw(i), H = ih(i), r = F.cropRect(W, H, o);
       if (r[2] <= 0 || r[3] <= 0) throw new Error('The crop area is outside the image (' + W + '×' + H + ').');
       return out(f, draw(i, r[2], r[3], x => x.drawImage(i, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3])), o, 'crop');
     } });
