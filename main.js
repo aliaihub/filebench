@@ -686,84 +686,76 @@
   }
 
   // ---------- the helper that sees file drags outside the window (Windows) ----------
-  // It polls the left mouse button. When a press lands on a file in File Explorer or on the desktop and the
+  // It polls the left mouse button. When a press lands on a file on the desktop or in File Explorer and the
   // mouse then moves, it prints the dragged files' names as one JSON line; on release it prints {"t":"up"}.
+  // The names come from Explorer's own selection (Shell.Application), read just after the press: the desktop's
+  // icons can't be seen through UI Automation on some Windows builds, but their selection always can.
   // It only reads: it never touches the files.
   const PS = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
 Add-Type -TypeDefinition @'
-using System; using System.Runtime.InteropServices;
+using System; using System.Runtime.InteropServices; using System.Text;
 public static class FbW {
   [StructLayout(LayoutKind.Sequential)] public struct PT { public int X; public int Y; }
   [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int k);
   [DllImport("user32.dll")] public static extern bool GetCursorPos(out PT p);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(PT p);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  public static string Cls(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
 }
 '@
 [void][FbW]::SetProcessDPIAware()
 $AE = [System.Windows.Automation.AutomationElement]
 $LI = [System.Windows.Automation.ControlType]::ListItem
-$SP = [System.Windows.Automation.SelectionPattern]::Pattern
 $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
-$root = $AE::RootElement
 $shell = New-Object -ComObject Shell.Application
-$desk = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory'))
+$skip = '\.(lnk|url|ini)$'
 function Say($o) { [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress)); [Console]::Out.Flush() }
-function Probe($pt) {
-  $h = [FbW]::WindowFromPoint($pt); $id = [uint32]0; [void][FbW]::GetWindowThreadProcessId($h, [ref]$id)
+# Where did the press land? Only File Explorer windows and the desktop count.
+function Target($pt) {
+  $h = [FbW]::WindowFromPoint($pt); $top = [FbW]::GetAncestor($h, 2); $id = [uint32]0; [void][FbW]::GetWindowThreadProcessId($top, [ref]$id)
   $pr = Get-Process -Id $id
   if (-not $pr -or $pr.ProcessName -ne 'explorer') { return $null }
-  $el = $AE::FromPoint((New-Object System.Windows.Point($pt.X, $pt.Y)))
-  for ($i = 0; $el -and $i -lt 4; $i++) {
-    if ($el.Current.ControlType -eq $LI) { return $el }
-    $el = $walker.GetParent($el)
-  }
-  return $null
+  $cls = [FbW]::Cls($top)
+  if ($cls -eq 'Progman' -or $cls -eq 'WorkerW') { return @{ desk = $true; top = $top } }
+  if ($cls -ne 'CabinetWClass' -and $cls -ne 'ExploreWClass') { return $null }
+  # in a File Explorer window, UI Automation can tell whether the press is on a file or on empty space
+  $item = $null
+  try { $el = $AE::FromPoint((New-Object System.Windows.Point($pt.X, $pt.Y))); for ($i = 0; $el -and $i -lt 4; $i++) { if ($el.Current.ControlType -eq $LI) { $item = $el; break }; $el = $walker.GetParent($el) } } catch { }
+  if (-not $item) { return $null }
+  return @{ desk = $false; top = $top; name = $item.Current.Name }
 }
-function Dragged($item) {
-  $name = $item.Current.Name; $names = @($name)
-  $box = $walker.GetParent($item)
-  for ($i = 0; $box -and $i -lt 3; $i++) {
-    $pat = $null
-    if ($box.TryGetCurrentPattern($SP, [ref]$pat)) { $sel = @($pat.Current.GetSelection() | ForEach-Object { $_.Current.Name }); if ($sel -contains $name) { $names = $sel }; break }
-    $box = $walker.GetParent($box)
+# Explorer selects a file the moment it is pressed, so the selection is what is being dragged.
+function Views($t) {
+  if ($t.desk) { $hw = 0; return @($shell.Windows().FindWindowSW(0, $null, 8, [ref]$hw, 1)) }
+  return @(@($shell.Windows()) | Where-Object { $_.HWND -eq [int64]$t.top })
+}
+function Picked($t) {
+  foreach ($v in (Views $t)) {
+    $sel = @($v.Document.SelectedItems() | ForEach-Object { $_.Path })
+    if (-not $sel.Count) { continue }
+    if (-not $t.desk -and -not @($sel | Where-Object { (Split-Path $_ -Leaf) -eq $t.name -or [IO.Path]::GetFileNameWithoutExtension($_) -eq $t.name }).Count) { continue }  # another tab
+    return @($sel | Where-Object { (Test-Path -LiteralPath $_ -PathType Leaf) -and $_ -notmatch $skip } | ForEach-Object { Split-Path $_ -Leaf })
   }
-  $top = $item
-  while ($true) { $p = $walker.GetParent($top); if (-not $p -or [System.Windows.Automation.Automation]::Compare($p, $root)) { break }; $top = $p }
-  $hw = $top.Current.NativeWindowHandle
-  $paths = @()
-  foreach ($w in @($shell.Windows())) {
-    if ($w.HWND -ne $hw) { continue }
-    $sel = @($w.Document.SelectedItems())
-    if (@($sel | Where-Object { $_.Name -eq $name }).Count) { $paths = @($sel | ForEach-Object { $_.Path }); break }
-  }
-  if (-not $paths.Count) {
-    foreach ($n in $names) { foreach ($d in $desk) {
-      $f = Get-ChildItem -LiteralPath $d -Force | Where-Object { $_.Name -eq $n -or $_.BaseName -eq $n } | Select-Object -First 1
-      if ($f) { $paths += $f.FullName; break }
-    } }
-  }
-  if ($paths.Count) {
-    $files = @($paths | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | ForEach-Object { Split-Path $_ -Leaf })
-    if (-not $files.Count) { return $null }
-    return @{ t = 'drag'; names = $files }
-  }
-  return @{ t = 'drag'; names = $names }
+  return @()
 }
 Say @{ t = 'ready' }
-$down = $false; $item = $null; $sent = $false; $sx = 0; $sy = 0
+$down = $false; $tg = $null; $names = $null; $sent = $false; $sx = 0; $sy = 0; $t0 = 0
 while ($true) {
   $b = ([FbW]::GetAsyncKeyState(1) -band 0x8000) -ne 0
   $pt = New-Object FbW+PT; [void][FbW]::GetCursorPos([ref]$pt)
-  if ($b -and -not $down) { $down = $true; $sx = $pt.X; $sy = $pt.Y; $sent = $false; $item = $null; try { $item = Probe $pt } catch { } }
-  elseif ($b -and $item -and -not $sent) {
-    if ([Math]::Abs($pt.X - $sx) + [Math]::Abs($pt.Y - $sy) -gt 20) { $sent = $true; try { $m = Dragged $item; if ($m) { Say $m } } catch { } }
+  if ($b -and -not $down) { $down = $true; $sx = $pt.X; $sy = $pt.Y; $sent = $false; $names = $null; $t0 = [Environment]::TickCount; $tg = $null; try { $tg = Target $pt } catch { } }
+  elseif ($b -and $tg -and -not $sent) {
+    # read the selection just after the press, before a lasso over empty space could select anything
+    if ($null -eq $names -and ([Environment]::TickCount - $t0) -ge 40) { try { $names = @(Picked $tg) } catch { $names = @() }; if (-not $names.Count) { $tg = $null } }
+    elseif ($names.Count -and [Math]::Abs($pt.X - $sx) + [Math]::Abs($pt.Y - $sy) -gt 20) { $sent = $true; Say @{ t = 'drag'; names = $names } }
   }
-  elseif (-not $b -and $down) { $down = $false; if ($sent) { Say @{ t = 'up' } }; $item = $null }
+  elseif (-not $b -and $down) { $down = $false; if ($sent) { Say @{ t = 'up' } }; $tg = $null }
   Start-Sleep -Milliseconds 30
 }
 `;
