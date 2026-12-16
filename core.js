@@ -46,13 +46,25 @@ window.FB = (() => {
   // In the installed desktop app with full access, results go straight into Downloads\Filebench.
   let desk = null;
   const deskSave = async () => { try { return !!desk?.fs && (await desk.permissions.state('full-access')) === 'granted'; } catch { return false; } };
+  // A result name can come from inside a ZIP, so treat it as untrusted: keep its folders, but drop empty, '.' and
+  // '..' parts and characters Windows can't use, so the file always lands inside Downloads\Filebench.
+  function safeRel(name) {
+    const parts = String(name).split(/[\\/]+/)
+      .map(p => p.replace(/[\x00-\x1f<>:"|?*]/g, '_').replace(/[. ]+$/, '').trim())
+      .filter(p => p && p !== '.' && p !== '..')
+      .map(p => /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(p) ? '_' + p : p);
+    return parts.length ? parts.join('/') : 'file';
+  }
   async function saveToDisk(name, blob) {
-    const dir = '~/Downloads/Filebench'; await desk.fs.mkdir(dir, { recursive: true });
-    const e = ext(name) ? '.' + ext(name) : '';
-    let n = name, i = 1; while (await desk.fs.exists(dir + '/' + n)) n = (e ? base(name) : name) + ' (' + (++i) + ')' + e;
+    const root = '~/Downloads/Filebench', rel = safeRel(name), cut = rel.lastIndexOf('/');
+    const dir = cut < 0 ? root : root + '/' + rel.slice(0, cut), leaf = rel.slice(cut + 1);
+    await desk.fs.mkdir(dir, { recursive: true });
+    const e = ext(leaf) ? '.' + ext(leaf) : '';
+    let n = leaf, i = 1; while (await desk.fs.exists(dir + '/' + n)) n = (e ? base(leaf) : leaf) + ' (' + (++i) + ')' + e;
     await desk.fs.writeFile(dir + '/' + n, new Uint8Array(await blob.arrayBuffer()));
+    const shown = (cut < 0 ? '' : rel.slice(0, cut) + '/') + n;
     const full = await desk.fs.realpath(dir + '/' + n).catch(() => null);
-    toast('Saved ' + n + ' to Downloads\\Filebench', full && { label: 'Show in folder', fn: () => desk.shell.showItemInFolder(full).catch(() => {}) });
+    toast('Saved ' + shown + ' to Downloads\\Filebench', full && { label: 'Show in folder', fn: () => desk.shell.showItemInFolder(full).catch(() => {}) });
     return full;
   }
   async function save(name, blob) {

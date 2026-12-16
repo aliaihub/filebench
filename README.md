@@ -4,6 +4,8 @@ A desktop app with 79 file tools that run on your own computer. Compress, conver
 
 Filebench is a Claude artifact. Install it from the Claude desktop app and it gets its own window. Opened anywhere else, it shows an install page, with a link to use it in the browser for now.
 
+**Private by design.** Every tool runs in the app itself, on your computer. Files aren't uploaded anywhere, there's no Filebench account, and there are no analytics. (If a bundled library fails to load, the app fetches a copy of that library from a CDN, but your files stay put.)
+
 ## Using it
 
 - **Drop a file, or pick a task.** The home screen asks *What do you want to do?*: Email a video, Send on WhatsApp, Make a Reel, Shrink photos, Sign a PDF, and others. When you drop a file, the tasks that fit it light up.
@@ -15,6 +17,8 @@ Filebench is a Claude artifact. Install it from the Claude desktop app and it ge
 ## The drag ring (Windows)
 
 Start dragging any file on your desktop or in File Explorer. The best tools for that file appear in a ring around the cursor. Drop it on one and Filebench opens that tool with the file loaded. Drop it on the centre to see every tool, or drag past the ring to carry on as normal.
+
+<p align="center"><img src="docs/drag-ring.png" width="360" alt="The drag ring around a video file: Compress video, Trim video, Convert video, Extract audio, Crop video and Video to GIF, with the file name in the centre"></p>
 
 The ring is a small program of its own ([`ring.cs`](ring.cs)). It starts with Windows and works whether or not Filebench is open.
 
@@ -47,6 +51,7 @@ To remove it, click **Drag ring** → **Turn it off**, or run `%USERPROFILE%\.fi
 | `main.js` | Home, tasks, recipes, the tool page, trim and crop editors, results, desktop app, drag ring setup |
 | `ring.cs` | The desktop drag ring for Windows, built on your computer by Filebench |
 | `style.css` | All styles |
+| `docs/` | Pictures for this README |
 | `lib/` | Bundled libraries, so the app works offline. Each falls back to a CDN copy if the bundled one fails to load. |
 
 No build step: these files are served as they are.
@@ -58,3 +63,11 @@ No build step: these files are served as they are.
 ## Running it locally
 
 Serve the folder over HTTP, for example `python -m http.server`, and open it in a browser. You get the browser version: everything except the desktop drag ring and saving straight to Downloads.
+
+## Contributing
+
+Bug reports and tool ideas are welcome in [Issues](https://github.com/aliaihub/filebench/issues). To work on the code, see [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). The bundled libraries in `lib/` keep their own licenses: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
