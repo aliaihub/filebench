@@ -61,7 +61,7 @@ fn plain(p: PathBuf) -> String {
 }
 
 /// Where the drag ring and its files live.
-fn ring_home() -> PathBuf {
+pub(crate) fn ring_home() -> PathBuf {
     home().join(".filebench")
 }
 
@@ -216,6 +216,83 @@ async fn ocr_languages() -> Result<Vec<ocr::Lang>, String> {
     tauri::async_runtime::spawn_blocking(ocr::languages).await.map_err(|e| format!("EIO: {e}"))?
 }
 
+// ---------- the AI server ----------
+
+mod bridge;
+mod mcp;
+
+/// Where Claude desktop keeps its settings: the usual place, and the one the Microsoft Store copy uses.
+fn claude_configs() -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    if let Some(roaming) = std::env::var_os("APPDATA") {
+        let dir = PathBuf::from(roaming).join("Claude");
+        if dir.is_dir() {
+            found.push(dir.join("claude_desktop_config.json"));
+        }
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        if let Ok(rd) = fs::read_dir(PathBuf::from(local).join("Packages")) {
+            for e in rd.flatten() {
+                if e.file_name().to_string_lossy().starts_with("Claude_") {
+                    let dir = e.path().join("LocalCache").join("Roaming").join("Claude");
+                    if dir.is_dir() {
+                        found.push(dir.join("claude_desktop_config.json"));
+                    }
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Add Filebench to one Claude settings file, keeping everything else in it. A copy of the old file is
+/// kept next to it.
+fn add_to_config(path: &std::path::Path, exe: &str) -> Result<(), String> {
+    use serde_json::{json, Value};
+    let mut cfg: Value = match fs::read_to_string(path) {
+        Ok(s) if !s.trim().is_empty() => {
+            serde_json::from_str(&s).map_err(|_| format!("{} isn't valid JSON, so it was left alone.", path.display()))?
+        }
+        _ => json!({}),
+    };
+    if !cfg.is_object() {
+        return Err(format!("{} isn't a settings object, so it was left alone.", path.display()));
+    }
+    if path.exists() {
+        let _ = fs::copy(path, path.with_extension("json.before-filebench"));
+    }
+    if !cfg["mcpServers"].is_object() {
+        cfg["mcpServers"] = json!({});
+    }
+    cfg["mcpServers"]["filebench"] = json!({ "command": exe, "args": ["--mcp"] });
+    fs::write(path, serde_json::to_string_pretty(&cfg).unwrap()).map_err(err)
+}
+
+/// What the setup screen needs: this program's path, and whether Claude desktop is installed.
+#[tauri::command]
+fn mcp_setup() -> serde_json::Value {
+    let exe = std::env::current_exe().map(plain).unwrap_or_default();
+    let configs = claude_configs();
+    let added = configs.iter().any(|p| {
+        fs::read_to_string(p).ok().and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok()).map_or(false, |v| v["mcpServers"]["filebench"].is_object())
+    });
+    serde_json::json!({ "exe": exe, "claude": !configs.is_empty(), "added": added })
+}
+
+/// Add Filebench to Claude desktop's settings.
+#[tauri::command]
+fn mcp_add_claude() -> Result<usize, String> {
+    let exe = std::env::current_exe().map(plain).map_err(err)?;
+    let configs = claude_configs();
+    if configs.is_empty() {
+        return Err("Couldn't find Claude desktop on this computer.".into());
+    }
+    for p in &configs {
+        add_to_config(p, &exe)?;
+    }
+    Ok(configs.len())
+}
+
 // ---------- updates ----------
 // The one thing the app does online by itself: ask GitHub whether a newer version exists. The answer is
 // signed, and the app refuses an update whose signature doesn't match the key built into it.
@@ -255,12 +332,31 @@ fn bring_to_front(app: &AppHandle) {
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    // started by an AI app: be the AI server, with no window
+    if args.iter().any(|a| a == "--mcp") {
+        mcp::run();
+        return;
+    }
+    // started by the AI server: run the tools, but keep the window hidden until someone opens it
+    let background = args.iter().any(|a| a == "--background");
+
     tauri::Builder::default()
         // a second start (from the ring, the Start menu or a shortcut) brings back the open window,
         // which then picks up whatever was dropped on the ring
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| bring_to_front(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|a| a == "--background") {
+                bring_to_front(app)
+            }
+        }))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .setup(|_app| {
+        .setup(move |app| {
+            bridge::start(app.handle());
+            if background {
+                bridge::close_when_idle(app.handle(), Duration::from_secs(15 * 60));
+            } else if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+            }
             // the ring reads this to know which program to open when a file is dropped on it
             let dir = ring_home();
             let _ = fs::create_dir_all(&dir);
@@ -286,7 +382,42 @@ fn main() {
             update_install,
             ocr_read,
             ocr_languages,
+            bridge::bridge_ready,
+            bridge::bridge_reply,
+            mcp_setup,
+            mcp_add_claude,
         ])
         .run(tauri::generate_context!())
         .expect("Filebench couldn't start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::add_to_config;
+
+    #[test]
+    fn adds_filebench_and_keeps_the_rest() {
+        let dir = std::env::temp_dir().join(format!("fb-cfg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("claude_desktop_config.json");
+        std::fs::write(&p, r#"{"mcpServers":{"other":{"command":"x"}},"preferences":{"a":1}}"#).unwrap();
+        add_to_config(&p, r"C:\Apps\filebench.exe").unwrap();
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        assert_eq!(v["mcpServers"]["other"]["command"], "x");
+        assert_eq!(v["preferences"]["a"], 1);
+        assert_eq!(v["mcpServers"]["filebench"]["command"], r"C:\Apps\filebench.exe");
+        assert_eq!(v["mcpServers"]["filebench"]["args"][0], "--mcp");
+        assert!(dir.join("claude_desktop_config.json.before-filebench").exists());
+
+        // a file that isn't valid JSON is left exactly as it was
+        std::fs::write(&p, "{ not json").unwrap();
+        assert!(add_to_config(&p, "x").is_err());
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "{ not json");
+
+        // no file yet: one is made
+        let q = dir.join("new.json");
+        add_to_config(&q, "y").unwrap();
+        assert!(std::fs::read_to_string(&q).unwrap().contains("--mcp"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

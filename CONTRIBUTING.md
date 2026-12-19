@@ -54,6 +54,7 @@ FilebenchRing.exe --render ring.png "C:\some\file.mp4"
 - A new tool goes in the `t-*.js` file for its kind. Give it a plain name that says what it does ("Compress video", not "Video optimizer").
 - If you change `ring.cs`, raise `RING_VERSION` in `main.js` so installed rings update themselves.
 - Treat anything from inside a file (ZIP entry names, PDF text, metadata) as untrusted.
+- AI apps run tools through `app/bridge.js`. A new tool works there by itself if it has a `run` (files) or `fn` (text) and options described in `opts`. To try the server, start `filebench.exe --mcp` from an MCP client, or run `claude mcp add`.
 - A desktop feature the pages need goes in both places: `app/desktop.js` plus a command in `src-tauri/src/main.rs` for the Windows app, and the existing Claude path in `main.js`.
 
 Before opening a pull request, run `node --check` on the JavaScript files you changed, and `cargo check` in `src-tauri` if you changed Rust. Try the tool you touched with a real file, and say in the PR what you tested.

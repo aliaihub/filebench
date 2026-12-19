@@ -16,6 +16,7 @@ That's all. In particular:
 - **No account, no analytics, no tracking, no crash reports.**
 - **Fonts and helper libraries ship inside the app.** The app's security settings block it from loading anything from the web, so a page can't quietly fetch something either.
 - **Reading text and sorting documents stay on your computer.** *Read text in images & scans* and *Sort documents* use the text recognition built into Windows. No AI service is called and nothing is downloaded. Sorting uses written rules, and each result says which words decided it.
+- **The AI server stays on your computer.** When an AI app starts `filebench.exe --mcp`, it reaches the Filebench app over a connection that only this computer can open (`127.0.0.1`), protected by a random key. Filebench sends nothing anywhere. The AI app you connected sees the file paths it passes, the paths of the results, and any text a tool returns, and does with them whatever that app does. Check its own privacy policy.
 - **The drag ring never goes online.** It only reads which files you've selected and writes a small note (`%USERPROFILE%\.filebench\inbox.json`) for the app.
 
 To stop the update check, create an empty file named `no-updates` in `%USERPROFILE%\.filebench`, for example by running this in PowerShell:

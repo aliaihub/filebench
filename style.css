@@ -325,3 +325,10 @@ body.ghost #shelf{display:none}
 #ringpop h2{margin:0 0 6px;font:700 18px/1.2 "Inter Tight",sans-serif}
 #ringpop p{margin:0 0 14px;color:var(--mut,#5b6670);line-height:1.45}
 #ringpop .go{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* Windows app: the AI apps panel (app/bridge.js) */
+#aipop .palbox{padding:20px 22px 18px;max-width:560px;max-height:86vh;overflow:auto}
+#aipop h2{margin:0 0 6px;font:700 18px/1.2 "Inter Tight",sans-serif}
+#aipop h3{margin:16px 0 4px;font:700 14px/1.2 "Inter Tight",sans-serif}
+#aipop p{margin:0 0 10px;color:var(--mut,#5b6670);line-height:1.45}
+#aipop pre.code{margin:0 0 8px;padding:10px 12px;background:var(--panel2,#eef0f2);border-radius:8px;font-size:12px;white-space:pre-wrap;word-break:break-all;user-select:all}
+#aipop .go{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
