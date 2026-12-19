@@ -361,6 +361,21 @@ window.FB = (() => {
     (await clean.copyPages(open, open.getPageIndices())).forEach(p => clean.addPage(p));
     return clean;
   }
+  // a PDF form, keeping its boxes: forms locked against changes (but not against opening) are opened in place,
+  // since copying the pages out would drop the form. xfa: made for Adobe Reader, maybe with no normal boxes.
+  async function loadForm(file) {
+    const P = await pdflib(), bytes = await file.arrayBuffer();
+    let doc;
+    try { doc = await P.PDFDocument.load(bytes, { ignoreEncryption: true }); } catch { throw new Error(file.name + ' could not be read as a PDF.'); }
+    if (doc.isEncrypted) {
+      try { doc = await P.PDFDocument.load(bytes, { password: '' }); }
+      catch { throw new Error(file.name + ' needs a password to open. Open it with Remove password first.'); }
+    }
+    let xfa = false;
+    try { xfa = !!doc.catalog.lookup(P.PDFName.of('AcroForm'))?.get(P.PDFName.of('XFA')); } catch { }
+    return { doc, xfa, bytes };
+  }
+  const XFA_ONLY = 'This form is made for Adobe Acrobat Reader only (an XFA form), so Filebench can’t fill it. Open it in Adobe Acrobat Reader instead.';
   async function renderPages(file, scale, each, password) {
     const J = await pdfjs();
     const doc = await J.getDocument({ data: new Uint8Array(await file.arrayBuffer()), password, isEvalSupported: false }).promise;
@@ -384,5 +399,5 @@ window.FB = (() => {
     return out;
   }
 
-  return { tools, add: t => tools.push(t), setDesktop: d => { desk = d; }, lib, esc, size, base, ext, rename, save, copy, zipOf, toast, bitmap, canvas, toBlob, fmtOf, gif, ac, decodeAudio, concatAudio, resample: resampleSync, mp3, audioOut, offline, vinput, convert, vinfo, render, parseTime, fmtTime, ratioOf, cropRect, pdflib, pdfjs, loadPdf, renderPages, ranges };
+  return { tools, add: t => tools.push(t), setDesktop: d => { desk = d; }, lib, esc, size, base, ext, rename, save, copy, zipOf, toast, bitmap, canvas, toBlob, fmtOf, gif, ac, decodeAudio, concatAudio, resample: resampleSync, mp3, audioOut, offline, vinput, convert, vinfo, render, parseTime, fmtTime, ratioOf, cropRect, pdflib, pdfjs, loadPdf, loadForm, XFA_ONLY, renderPages, ranges };
 })();

@@ -325,3 +325,44 @@ body.ghost #shelf{display:none}
 #ringpop h2{margin:0 0 6px;font:700 18px/1.2 "Inter Tight",sans-serif}
 #ringpop p{margin:0 0 14px;color:var(--mut,#5b6670);line-height:1.45}
 #ringpop .go{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* Windows app: the AI panel (app/ai.js, app/bridge.js) */
+#aipop .palbox{padding:20px 22px 18px;max-width:640px;max-height:86vh;overflow:auto}
+#aipop h2{margin:0 0 6px;font:700 18px/1.2 "Inter Tight",sans-serif}
+#aipop h3{margin:18px 0 6px;font:700 15px/1.2 "Inter Tight",sans-serif;border-top:1px solid var(--line,#e2e5e8);padding-top:14px}
+#aipop h4{margin:12px 0 4px;font:700 13px/1.2 "Inter Tight",sans-serif}
+#aipop p{margin:0 0 10px;color:var(--mut,#5b6670);line-height:1.45}
+#aipop pre.code{margin:0 0 8px;padding:10px 12px;background:var(--panel2,#eef0f2);border-radius:8px;font-size:12px;white-space:pre-wrap;word-break:break-all;user-select:all}
+#aipop .go{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#aipop .ailist{list-style:none;margin:0 0 8px;padding:0;max-height:none;overflow:visible}
+#aipop .airow{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line,#e2e5e8)}
+#aipop .airow p{margin:2px 0 0;font-size:13px}
+#aipop .aiact{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;min-width:180px}
+#aipop .tag{white-space:nowrap;font-size:11px;font-weight:700;background:#e8251a;color:#fff;border-radius:99px;padding:2px 8px;vertical-align:1px}
+#aipop .ok{font-weight:700;color:#178a3c;font-size:13px}
+#aipop .aibar{width:120px;height:8px;border-radius:99px;background:var(--panel2,#eef0f2);overflow:hidden}
+#aipop .aibar i{display:block;height:100%;background:#e8251a;transition:width .3s}
+#aipop .aiask{border:2px solid #e8251a;border-radius:10px;padding:12px 14px;margin:8px 0 12px;background:var(--panel,#fff)}
+#aipop .aiask p{font-size:13px;margin:6px 0}
+#aipop .aiask code{font-size:12px;word-break:break-all}
+#aipop .aitry textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line,#d5d9dd);resize:vertical}
+#aipop .aitry .res{white-space:pre-wrap;font-size:14px;margin-top:6px}
+/* Windows app: Fill a form for me (t-forms.js) */
+.fillme [hidden]{display:none!important}
+.fillme .box>.hint{margin:4px 0 10px}
+.fillme .plist fieldset{border:0;padding:0;margin:16px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
+.fillme .plist legend{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);padding:0;margin-bottom:8px}
+.fillme .plist label{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;font-size:13px;font-weight:500;min-width:0}
+.fillme .plist label i{font-style:normal;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fillme .plist input{min-height:38px;padding:7px 10px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--field);font:inherit;color:inherit}
+.fillme .pnew{border:2px solid var(--red);border-radius:10px;padding:12px 14px;margin:12px 0}
+.fillme .pnew ul{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+.fillme .pnew label.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.fillme .pnew input{margin-top:4px}
+.fillme .frows{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:4px}
+.fillme .frows li{padding:8px 10px;border-left:3px solid var(--line);border-radius:0 8px 8px 0;background:var(--panel2)}
+.fillme .frows li.got{border-left-color:var(--ok)}
+.fillme .frows label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.fillme .frows label:has(input[type=checkbox]){flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:10px}
+.fillme .frows input[type=text],.fillme .frows input[type=date],.fillme .frows select{min-height:38px;padding:7px 10px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--field);font:inherit;color:inherit}
+.fillme .frows .hint{margin:4px 0 0;font-size:12px}
+@media (max-width:700px){.fillme .plist fieldset{grid-template-columns:minmax(0,1fr)}}

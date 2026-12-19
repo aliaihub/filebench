@@ -5,3 +5,9 @@ _mock.html
 node_modules/
 .DS_Store
 Thumbs.db
+
+# standalone app build output
+dist/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/resources/FilebenchRing.exe

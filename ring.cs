@@ -373,15 +373,23 @@ class Ring : Form {
     OpenApp();
   }
 
-  // Filebench is a Claude app; Claude puts its shortcut in the Start menu under "Claude Apps".
+  // The standalone app writes its own path to app.txt each time it starts. Otherwise Filebench is the Claude app,
+  // and Claude puts its shortcut in the Start menu under "Claude Apps".
   void OpenApp() {
+    try {
+      string f = Path.Combine(Home, "app.txt");
+      if (File.Exists(f)) {
+        string exe = File.ReadAllText(f).Trim();
+        if (exe.Length > 0 && File.Exists(exe)) { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) }); return; }
+      }
+    } catch { }
     try {
       string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Claude Apps");
       string lnk = null;
       if (Directory.Exists(dir)) foreach (var f in Directory.GetFiles(dir, "Filebench*.lnk")) { lnk = f; break; }
       if (lnk != null) { Process.Start(new ProcessStartInfo(lnk) { UseShellExecute = true }); return; }
     } catch { }
-    icon.ShowBalloonTip(4000, "Filebench", "Couldn't find the Filebench app. Install it from the Claude desktop app.", ToolTipIcon.Info);
+    icon.ShowBalloonTip(4000, "Filebench", "Couldn't find the Filebench app. Open Filebench once, then try again.", ToolTipIcon.Info);
   }
 
   // ---------- drawing ----------
