@@ -23,6 +23,7 @@ for (const f of readdirSync(root)) if (/^(core|main|t-[a-z]+)\.js$|^style\.css$/
 cpSync(at('lib'), join(dist, 'lib'), { recursive: true });
 cpSync(at('app', 'desktop.js'), join(dist, 'desktop.js'));
 cpSync(at('app', 'bridge.js'), join(dist, 'bridge.js'));
+cpSync(at('app', 'ai.js'), join(dist, 'ai.js'));
 
 // fonts: Inter and Inter Tight, Latin and Latin Extended only
 const FONTS = { inter: [400, 500, 600, 700, 800], 'inter-tight': [600, 700] };
@@ -47,8 +48,8 @@ html = html.replace(/\s*<link rel="preconnect" href="https:\/\/fonts\.googleapis
   .replace(/\s*<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, '')
   .replace('<link rel="stylesheet" href="style.css">', '<link rel="stylesheet" href="fonts.css">\n<link rel="stylesheet" href="style.css">')
   .replace('<script src="core.js"></script>', '<script src="desktop.js"></script>\n<script src="core.js"></script>')
-  .replace('<script src="main.js"></script>', '<script src="main.js"></script>\n<script src="bridge.js"></script>');
-if (html.includes('googleapis') || !html.includes('src="desktop.js"') || !html.includes('src="bridge.js"') || !html.includes('href="fonts.css"')) throw new Error('index.html changed shape; update scripts/build-web.mjs');
+  .replace('<script src="main.js"></script>', '<script src="main.js"></script>\n<script src="bridge.js"></script>\n<script src="ai.js"></script>');
+if (html.includes('googleapis') || !html.includes('src="desktop.js"') || !html.includes('src="bridge.js"') || !html.includes('src="ai.js"') || !html.includes('href="fonts.css"')) throw new Error('index.html changed shape; update scripts/build-web.mjs');
 writeFileSync(join(dist, 'index.html'), html);
 
 // the drag ring, built with the C# compiler that comes with Windows

@@ -52,6 +52,16 @@
       read: (png, lang = '') => call('ocr_read', png, { headers: { 'x-lang': lang } }),
       languages: () => call('ocr_languages'),
     },
+    // AI models on this computer (see app/ai.js and src-tauri/src/ai.rs)
+    ai: {
+      status: () => call('ai_status'),
+      download: id => call('ai_download', { id }),
+      cancel: id => call('ai_cancel', { id }),
+      remove: id => call('ai_remove', { id }),
+      start: id => call('ai_start', { id }),
+      stop: () => call('ai_stop'),
+      chat: (messages, o = {}) => call('ai_chat', { messages, model: o.model ?? null, maxTokens: o.maxTokens ?? null }),
+    },
   };
   window.claude = { use: async cap => cap === 'desktop' ? desktop : null };
   window.FBDesktop = desktop;   // read when the tools load, so tools that need the app only appear here

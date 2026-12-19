@@ -24,3 +24,12 @@ The Windows app also includes:
 | Rust crates used by the backend | MIT or Apache-2.0 (see `src-tauri/Cargo.lock`) | https://crates.io |
 
 The window itself is Microsoft Edge WebView2, which comes with Windows.
+
+### Downloaded only when you ask
+
+These aren't part of the app. The **AI** panel downloads them from their own publishers once you confirm, and they keep their own licences:
+
+| What | License | Source |
+| --- | --- | --- |
+| llama.cpp `llama-server` (Vulkan build b13514) | MIT | https://github.com/ggml-org/llama.cpp |
+| Qwen3 1.7B, Qwen3 4B Instruct 2507, Qwen3 8B (GGUF Q4_K_M files by Unsloth) | Apache-2.0 | https://huggingface.co/Qwen, https://huggingface.co/unsloth |

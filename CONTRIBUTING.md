@@ -55,6 +55,8 @@ FilebenchRing.exe --render ring.png "C:\some\file.mp4"
 - If you change `ring.cs`, raise `RING_VERSION` in `main.js` so installed rings update themselves.
 - Treat anything from inside a file (ZIP entry names, PDF text, metadata) as untrusted.
 - AI apps run tools through `app/bridge.js`. A new tool works there by itself if it has a `run` (files) or `fn` (text) and options described in `opts`. To try the server, start `filebench.exe --mcp` from an MCP client, or run `claude mcp add`.
+- The AI downloads are pinned in `CATALOGUE` in `src-tauri/src/ai.rs`: an exact address, size and SHA-256 for each file. To move to a newer engine build or model, take the size and checksum from the GitHub release (`digest`) or the Hugging Face file list (`lfs.oid`), never from a download you made yourself, and update the tables in README.md and THIRD_PARTY_NOTICES.md.
+- Features use AI through `FB.ai.ask(prompt, { system })` (`app/ai.js`). Check `FB.ai.ready()` first, and offer the AI panel when no model is downloaded.
 - A desktop feature the pages need goes in both places: `app/desktop.js` plus a command in `src-tauri/src/main.rs` for the Windows app, and the existing Claude path in `main.js`.
 
 Before opening a pull request, run `node --check` on the JavaScript files you changed, and `cargo check` in `src-tauri` if you changed Rust. Try the tool you touched with a real file, and say in the PR what you tested.

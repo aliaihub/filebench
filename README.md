@@ -26,11 +26,24 @@ These two tools use the text recognition built into Windows, so they need the Wi
 - **Read text in images & scans.** Copies the words out of photos, screenshots and scanned PDFs. It reads any language you've added in Windows settings.
 - **Sort documents.** Drop a pile of scans and PDFs. Filebench reads each one, works out what it is (passport, ID, driver's licence, pay stub, bank statement, tax slip, bill, lease, receipt, insurance, employment letter, medical, school record), finds expiry dates, and gives you a ZIP sorted into folders, plus `summary.csv`. Each result says which words decided it and how sure it is, and it warns about documents that have expired or expire within three months.
 
+### AI on this computer
+
+Click **AI** at the top of the Windows app to download an AI engine and a model, once. They run on your computer, use the graphics card when there is one, and work offline. Your files never leave the computer. Nothing downloads until you confirm a box that names the file, its size, where it comes from and its licence. Every file is pinned to a fixed address and checked against its SHA-256 checksum before it's used.
+
+| Download | Size | Licence | From |
+| --- | --- | --- | --- |
+| AI engine: llama.cpp `llama-server`, Vulkan build | 31 MB | MIT | github.com/ggml-org/llama.cpp |
+| Qwen3 1.7B (small) | 1.1 GB | Apache 2.0 | huggingface.co/unsloth/Qwen3-1.7B-GGUF |
+| Qwen3 4B Instruct (suits most computers) | 2.5 GB | Apache 2.0 | huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF |
+| Qwen3 8B (large) | 5.0 GB | Apache 2.0 | huggingface.co/unsloth/Qwen3-8B-GGUF |
+
+Everything is kept in `%USERPROFILE%\.filebench\ai`, and the panel removes it again. The panel suggests the model that suits your computer's memory and graphics card, and has a box to try it. The engine listens on `127.0.0.1` only and stops with the app. The AI features that use it (letters, forms, packets) come next.
+
 ### Use it from AI apps
 
 The Windows app can act as a local tool server for Claude and other AI apps that support MCP (the Model Context Protocol). Then you can ask, for example, “shrink the videos in my Downloads for email” or “sort these scans into folders”, and the AI app runs Filebench’s tools on your computer.
 
-Click **AI apps** at the top of the Windows app. It offers to add Filebench to Claude desktop in one click (it keeps a copy of Claude’s old settings), and shows the command for Claude Code and the settings for other apps:
+Click **AI** at the top of the Windows app. It offers to add Filebench to Claude desktop in one click (it keeps a copy of Claude’s old settings), and shows the command for Claude Code and the settings for other apps:
 
 ```
 claude mcp add filebench -- "%LOCALAPPDATA%\Filebench\filebench.exe" --mcp
@@ -79,7 +92,8 @@ To remove it, click **Drag ring** → **Turn it off**, or run `%USERPROFILE%\.fi
 | `docs/` | Pictures for this README |
 | `lib/` | Bundled libraries, so the app works offline. In the browser and Claude versions, each falls back to a CDN copy if the bundled one fails to load. |
 | `app/desktop.js` | Windows app only: gives the pages file access through the app's backend, the way the Claude app does |
-| `app/bridge.js` | Windows app only: runs tools for AI apps, and the AI apps panel |
+| `app/bridge.js` | Windows app only: runs tools for AI apps |
+| `app/ai.js` | Windows app only: the AI panel (model manager, and the setup for AI apps) |
 | `src-tauri/` | Windows app only: the app's backend (Rust, [Tauri](https://tauri.app)), its settings and icons |
 | `scripts/build-web.mjs` | Windows app only: copies the pages into `dist/` with bundled fonts, and builds the ring |
 | `PRIVACY.md` | Everything Filebench sends online |

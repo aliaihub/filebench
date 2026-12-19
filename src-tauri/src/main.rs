@@ -41,7 +41,7 @@ fn expand(p: &str) -> PathBuf {
 }
 
 /// Errors read "ENOENT: ...", the way the pages expect them.
-fn err(e: std::io::Error) -> String {
+pub(crate) fn err(e: std::io::Error) -> String {
     let code = match e.kind() {
         ErrorKind::NotFound => "ENOENT",
         ErrorKind::PermissionDenied => "EACCES",
@@ -52,7 +52,7 @@ fn err(e: std::io::Error) -> String {
     format!("{code}: {e}")
 }
 
-fn plain(p: PathBuf) -> String {
+pub(crate) fn plain(p: PathBuf) -> String {
     let s = p.to_string_lossy().into_owned();
     match s.strip_prefix(r"\\?\") {
         Some(rest) => rest.to_string(),
@@ -65,7 +65,7 @@ pub(crate) fn ring_home() -> PathBuf {
     home().join(".filebench")
 }
 
-fn quiet(cmd: &mut Command) -> &mut Command {
+pub(crate) fn quiet(cmd: &mut Command) -> &mut Command {
     #[cfg(windows)]
     cmd.creation_flags(NO_WINDOW);
     cmd
@@ -218,6 +218,7 @@ async fn ocr_languages() -> Result<Vec<ocr::Lang>, String> {
 
 // ---------- the AI server ----------
 
+mod ai;
 mod bridge;
 mod mcp;
 
@@ -352,6 +353,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             bridge::start(app.handle());
+            ai::init(app.handle());
             if background {
                 bridge::close_when_idle(app.handle(), Duration::from_secs(15 * 60));
             } else if let Some(w) = app.get_webview_window("main") {
@@ -386,9 +388,22 @@ fn main() {
             bridge::bridge_reply,
             mcp_setup,
             mcp_add_claude,
+            ai::ai_status,
+            ai::ai_download,
+            ai::ai_cancel,
+            ai::ai_remove,
+            ai::ai_start,
+            ai::ai_stop,
+            ai::ai_chat,
         ])
-        .run(tauri::generate_context!())
-        .expect("Filebench couldn't start");
+        .build(tauri::generate_context!())
+        .expect("Filebench couldn't start")
+        .run(|app, event| {
+            // stop the AI engine with the app (the job object also does, if the app crashes)
+            if let tauri::RunEvent::Exit = event {
+                ai::stop_all(app);
+            }
+        });
 }
 
 #[cfg(test)]

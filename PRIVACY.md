@@ -10,12 +10,14 @@ This page lists every time Filebench connects to the internet. If something isn'
 | --- | --- | --- | --- |
 | A few seconds after the app opens | GitHub (`github.com/aliaihub/filebench/releases`) | A request for the latest version number. GitHub sees your IP address and the request, as with any download. No file, file name or usage data is sent. | Yes. Updates are only offered, never installed without your click. |
 | When you click **Restart to update** | GitHub | A download of the new installer. The app checks its signature before installing it. | Don't click it. |
+| Only when you confirm a download in the **AI** panel | GitHub (the AI engine) and Hugging Face (models) | A request for that one file. The site sees your IP address, as with any download. No file, file name or usage data is sent. The file is checked against its checksum before it's used. | Yes. Nothing downloads unless you confirm it, and the AI features are optional. |
 
 That's all. In particular:
 
 - **No account, no analytics, no tracking, no crash reports.**
 - **Fonts and helper libraries ship inside the app.** The app's security settings block it from loading anything from the web, so a page can't quietly fetch something either.
 - **Reading text and sorting documents stay on your computer.** *Read text in images & scans* and *Sort documents* use the text recognition built into Windows. No AI service is called and nothing is downloaded. Sorting uses written rules, and each result says which words decided it.
+- **AI models run on your computer.** The AI engine listens on `127.0.0.1` only, so no other computer can reach it, and it never goes online. What you ask it, and the documents it reads, stay on the computer.
 - **The AI server stays on your computer.** When an AI app starts `filebench.exe --mcp`, it reaches the Filebench app over a connection that only this computer can open (`127.0.0.1`), protected by a random key. Filebench sends nothing anywhere. The AI app you connected sees the file paths it passes, the paths of the results, and any text a tool returns, and does with them whatever that app does. Check its own privacy policy.
 - **The drag ring never goes online.** It only reads which files you've selected and writes a small note (`%USERPROFILE%\.filebench\inbox.json`) for the app.
 

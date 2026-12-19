@@ -3,7 +3,7 @@
 // AI apps (Claude, and others that speak MCP) start `filebench.exe --mcp`, which passes each request to
 // this window through the app (src-tauri/src/bridge.rs and mcp.rs). Here the request runs the same tool
 // code as the buttons do, results are saved to a folder, and the answer goes back as text for the model.
-// Also: the "AI apps" button and its setup screen.
+// Also: the setup steps the AI panel (app/ai.js) shows.
 (() => {
   const D = window.FBDesktop, T = window.__TAURI__;
   if (!D || !T?.event) return;
@@ -157,38 +157,31 @@
     try { await fs.mkdir('~\\.filebench', { recursive: true }); await fs.writeFile('~\\.filebench\\mcp-tools.json', JSON.stringify(by)); } catch { }
   })();
 
-  // ---------- the "AI apps" button ----------
+  // ---------- setup, shown in the AI panel (app/ai.js) ----------
   const E = F.esc;
-  async function panel() {
-    document.getElementById('aipop')?.remove();
-    let s = {}; try { s = await invoke('mcp_setup'); } catch { }
-    const exe = s.exe || 'filebench.exe';
-    const json = JSON.stringify({ mcpServers: { filebench: { command: exe, args: ['--mcp'] } } }, null, 2);
-    const cli = `claude mcp add filebench -- "${exe}" --mcp`;
-    const el = document.createElement('div'); el.id = 'aipop'; el.className = 'pal';
-    el.innerHTML = `<div class="palbox diagbox" role="dialog" aria-label="Use with AI apps"><h2>Use Filebench from AI apps</h2>
-      <p>Let Claude and other AI apps run Filebench’s tools for you: “shrink these videos for email”, “sort the scans in my Downloads”. The tools run here, on your computer. Your files aren’t uploaded by Filebench. The AI app sees the file names and any text a tool returns, the same as for anything else you ask it.</p>
-      <h3>Claude desktop</h3>
-      <p>${s.added ? 'Filebench is already added. Restart Claude if you don’t see it yet.' : s.claude ? 'One click adds Filebench to Claude’s settings (a copy of the old settings is kept). Then restart Claude.' : 'Claude desktop isn’t installed on this computer.'}</p>
-      ${s.claude && !s.added ? '<div class="go"><button class="btn pri" data-a="add">Add to Claude</button></div>' : ''}
-      <h3>Claude Code</h3><p>Run this in a terminal:</p><pre class="code">${E(cli)}</pre><div class="go"><button class="btn" data-a="cli">Copy command</button></div>
-      <h3>Other AI apps</h3><p>Add this to the app’s MCP settings:</p><pre class="code">${E(json)}</pre><div class="go"><button class="btn" data-a="json">Copy settings</button></div>
-      <div class="go"><button class="btn pri" data-a="x">Close</button></div></div>`;
-    document.body.append(el);
-    el.onclick = async e => {
-      const a = e.target.closest('[data-a]')?.dataset.a;
-      if (e.target === el || a === 'x') return el.remove();
-      if (a === 'cli') F.copy(cli);
-      if (a === 'json') F.copy(json);
+  window.FBBridgeSetup = {
+    async html() {
+      let s = {}; try { s = await invoke('mcp_setup'); } catch { }
+      const exe = s.exe || 'filebench.exe';
+      this.json = JSON.stringify({ mcpServers: { filebench: { command: exe, args: ['--mcp'] } } }, null, 2);
+      this.cli = `claude mcp add filebench -- "${exe}" --mcp`;
+      return `<p>Let Claude and other AI apps run Filebench’s tools for you: “shrink these videos for email”, “sort the scans in my Downloads”. The tools run here, on your computer. Filebench uploads nothing. The AI app sees the file names and any text a tool returns, the same as for anything else you ask it.</p>
+        <h4>Claude desktop</h4>
+        <p>${s.added ? 'Filebench is already added. Restart Claude if you don’t see it yet.' : s.claude ? 'One click adds Filebench to Claude’s settings (a copy of the old settings is kept). Then restart Claude.' : 'Claude desktop isn’t installed on this computer.'}</p>
+        ${s.claude && !s.added ? '<div class="go"><button class="btn pri" data-a="add">Add to Claude</button></div>' : ''}
+        <h4>Claude Code</h4><p>Run this in a terminal:</p><pre class="code">${E(this.cli)}</pre><div class="go"><button class="btn" data-a="cli">Copy command</button></div>
+        <h4>Other AI apps</h4><p>Add this to the app’s MCP settings:</p><pre class="code">${E(this.json)}</pre><div class="go"><button class="btn" data-a="json">Copy settings</button></div>`;
+    },
+    // returns true if it handled the click
+    async click(a, done) {
+      if (a === 'cli') { F.copy(this.cli); return true; }
+      if (a === 'json') { F.copy(this.json); return true; }
       if (a === 'add') {
-        try { await invoke('mcp_add_claude'); F.toast('Added. Restart Claude to use Filebench there.'); el.remove(); }
+        try { await invoke('mcp_add_claude'); F.toast('Added. Restart Claude to use Filebench there.'); done?.(); }
         catch (err) { F.toast(String(err.message || err)); }
+        return true;
       }
-    };
-  }
-  const ring = document.getElementById('ringbtn');
-  if (ring) {
-    const b = document.createElement('button'); b.id = 'aibtn'; b.className = 'ghost'; b.textContent = 'AI apps'; b.title = 'Use Filebench from Claude and other AI apps';
-    b.onclick = panel; ring.before(b);
-  }
+      return false;
+    },
+  };
 })();
