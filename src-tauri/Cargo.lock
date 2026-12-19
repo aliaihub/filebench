@@ -920,11 +920,13 @@ name = "filebench"
 version = "0.1.0"
 dependencies = [
  "percent-encoding",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "windows",
 ]
 
 [[package]]

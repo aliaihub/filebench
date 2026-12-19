@@ -47,8 +47,14 @@
       install: () => call('ring_install'),
       uninstall: () => call('ring_uninstall'),
     },
+    // reading text in pictures, by the text recognition built into Windows (see t-local.js)
+    ocr: {
+      read: (png, lang = '') => call('ocr_read', png, { headers: { 'x-lang': lang } }),
+      languages: () => call('ocr_languages'),
+    },
   };
   window.claude = { use: async cap => cap === 'desktop' ? desktop : null };
+  window.FBDesktop = desktop;   // read when the tools load, so tools that need the app only appear here
 
   // Updates: a little after opening, ask GitHub whether a newer Filebench exists, and offer it. This is the
   // only request the app makes by itself. An empty file named no-updates in ~/.filebench stops it (see PRIVACY.md).

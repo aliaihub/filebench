@@ -194,6 +194,28 @@ fn ring_uninstall() -> Result<(), String> {
     Ok(())
 }
 
+// ---------- reading text in pictures (on this computer) ----------
+
+mod ocr;
+
+/// The picture's bytes arrive as the raw request body; an optional language tag comes in x-lang.
+#[tauri::command]
+async fn ocr_read(request: Request<'_>) -> Result<ocr::Reading, String> {
+    let InvokeBody::Raw(data) = request.body() else {
+        return Err("EINVAL: expected the picture's bytes".into());
+    };
+    let data = data.clone();
+    let lang = request.headers().get("x-lang").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    tauri::async_runtime::spawn_blocking(move || ocr::read(&data, &lang))
+        .await
+        .map_err(|e| format!("EIO: {e}"))?
+}
+
+#[tauri::command]
+async fn ocr_languages() -> Result<Vec<ocr::Lang>, String> {
+    tauri::async_runtime::spawn_blocking(ocr::languages).await.map_err(|e| format!("EIO: {e}"))?
+}
+
 // ---------- updates ----------
 // The one thing the app does online by itself: ask GitHub whether a newer version exists. The answer is
 // signed, and the app refuses an update whose signature doesn't match the key built into it.
@@ -262,6 +284,8 @@ fn main() {
             ring_uninstall,
             update_check,
             update_install,
+            ocr_read,
+            ocr_languages,
         ])
         .run(tauri::generate_context!())
         .expect("Filebench couldn't start");

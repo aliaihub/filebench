@@ -19,6 +19,13 @@ Both run the same tools from the same code.
 - **Then keep going.** Each result shows how much smaller it got, a before/after slider for images, and the next tools that fit. Every step you chain can be saved as a recipe and rerun on the next file in one go. It comes with three recipes: *Make a Reel or TikTok*, *Share photos safely* and *Photos to a small PDF*.
 - **Saving.** In the app, results go straight to `Downloads\Filebench` with a *Show in folder* button. In a browser they download as usual.
 
+### Only in the Windows app
+
+These two tools use the text recognition built into Windows, so they need the Windows app. Nothing is uploaded and nothing is downloaded.
+
+- **Read text in images & scans.** Copies the words out of photos, screenshots and scanned PDFs. It reads any language you've added in Windows settings.
+- **Sort documents.** Drop a pile of scans and PDFs. Filebench reads each one, works out what it is (passport, ID, driver's licence, pay stub, bank statement, tax slip, bill, lease, receipt, insurance, employment letter, medical, school record), finds expiry dates, and gives you a ZIP sorted into folders, plus `summary.csv`. Each result says which words decided it and how sure it is, and it warns about documents that have expired or expire within three months.
+
 ## The drag ring (Windows)
 
 Start dragging any file on your desktop or in File Explorer. The best tools for that file appear in a ring around the cursor. Drop it on one and Filebench opens that tool with the file loaded. Drop it on the centre to see every tool, or drag past the ring to carry on as normal.
