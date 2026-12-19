@@ -346,3 +346,23 @@ body.ghost #shelf{display:none}
 #aipop .aiask code{font-size:12px;word-break:break-all}
 #aipop .aitry textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line,#d5d9dd);resize:vertical}
 #aipop .aitry .res{white-space:pre-wrap;font-size:14px;margin-top:6px}
+/* Windows app: Fill a form for me (t-forms.js) */
+.fillme [hidden]{display:none!important}
+.fillme .box>.hint{margin:4px 0 10px}
+.fillme .plist fieldset{border:0;padding:0;margin:16px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 12px}
+.fillme .plist legend{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);padding:0;margin-bottom:8px}
+.fillme .plist label{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;font-size:13px;font-weight:500;min-width:0}
+.fillme .plist label i{font-style:normal;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fillme .plist input{min-height:38px;padding:7px 10px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--field);font:inherit;color:inherit}
+.fillme .pnew{border:2px solid var(--red);border-radius:10px;padding:12px 14px;margin:12px 0}
+.fillme .pnew ul{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+.fillme .pnew label.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.fillme .pnew input{margin-top:4px}
+.fillme .frows{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:4px}
+.fillme .frows li{padding:8px 10px;border-left:3px solid var(--line);border-radius:0 8px 8px 0;background:var(--panel2)}
+.fillme .frows li.got{border-left-color:var(--ok)}
+.fillme .frows label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.fillme .frows label:has(input[type=checkbox]){flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:10px}
+.fillme .frows input[type=text],.fillme .frows select{min-height:38px;padding:7px 10px}
+.fillme .frows .hint{margin:4px 0 0;font-size:12px}
+@media (max-width:700px){.fillme .plist fieldset{grid-template-columns:minmax(0,1fr)}}
