@@ -50,6 +50,16 @@ html = html.replace(/\s*<link rel="preconnect" href="https:\/\/fonts\.googleapis
   .replace('<script src="core.js"></script>', '<script src="desktop.js"></script>\n<script src="core.js"></script>')
   .replace('<script src="main.js"></script>', '<script src="main.js"></script>\n<script src="bridge.js"></script>\n<script src="ai.js"></script>');
 if (html.includes('googleapis') || !html.includes('src="desktop.js"') || !html.includes('src="bridge.js"') || !html.includes('src="ai.js"') || !html.includes('href="fonts.css"')) throw new Error('index.html changed shape; update scripts/build-web.mjs');
+// Filebench Pro: extra tools from a private folder (FILEBENCH_PRO, or ../filebench-pro next to this one),
+// added only when that folder is there. Its tools/p-*.js load after the free tools, and tools/p-*.css after style.css.
+const pro = process.env.FILEBENCH_PRO || at('..', 'filebench-pro');
+const proFiles = existsSync(join(pro, 'tools')) ? readdirSync(join(pro, 'tools')).filter(f => /^p-[a-z-]+\.(js|css)$/.test(f)).sort() : [];
+for (const f of proFiles) cpSync(join(pro, 'tools', f), join(dist, f));
+const tags = proFiles.filter(f => f.endsWith('.js')).map(f => `<script src="${f}"></script>`).join('\n');
+const styles = proFiles.filter(f => f.endsWith('.css')).map(f => `<link rel="stylesheet" href="${f}">`).join('\n');
+if (tags) html = html.replace('<script src="main.js"></script>', tags + '\n<script src="main.js"></script>');
+if (styles) html = html.replace('<link rel="stylesheet" href="style.css">', '<link rel="stylesheet" href="style.css">\n' + styles);
+if (proFiles.length) console.log('Added Filebench Pro: ' + proFiles.join(', '));
 writeFileSync(join(dist, 'index.html'), html);
 
 // the drag ring, built with the C# compiler that comes with Windows

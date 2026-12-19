@@ -126,6 +126,56 @@ fn fs_rm(path: String) -> Result<(), String> {
     if p.is_dir() { fs::remove_dir_all(p) } else { fs::remove_file(p) }.map_err(err)
 }
 
+#[derive(serde::Serialize)]
+struct Entry {
+    path: String,
+    name: String,
+    size: u64,
+    /// last changed, in milliseconds since 1970
+    modified: u64,
+}
+
+/// The files in a folder and the folders inside it, a few levels deep, so tools can find documents
+/// without a file picker. Hidden folders, program folders and very large trees are skipped.
+#[tauri::command]
+fn fs_list(path: String, depth: Option<u32>, exts: Option<Vec<String>>) -> Result<Vec<Entry>, String> {
+    const MAX: usize = 5000;
+    const SKIP: [&str; 8] = ["node_modules", "appdata", "$recycle.bin", "windows", "program files", "program files (x86)", "target", ".git"];
+    let exts: Vec<String> = exts.unwrap_or_default().iter().map(|e| e.trim_start_matches('.').to_lowercase()).collect();
+    let root = expand(&path);
+    if !root.is_dir() {
+        return Err(format!("ENOENT: {} is not a folder", plain(root)));
+    }
+    let mut out = Vec::new();
+    let mut todo = vec![(root, 0u32)];
+    while let Some((dir, level)) = todo.pop() {
+        let Ok(items) = fs::read_dir(&dir) else { continue };
+        for item in items.flatten() {
+            let name = item.file_name().to_string_lossy().to_string();
+            let low = name.to_lowercase();
+            let Ok(meta) = item.metadata() else { continue };
+            if meta.is_dir() {
+                if level < depth.unwrap_or(2) && !low.starts_with('.') && !SKIP.contains(&low.as_str()) {
+                    todo.push((item.path(), level + 1));
+                }
+                continue;
+            }
+            let ext = low.rsplit('.').next().unwrap_or("");
+            if !exts.is_empty() && !exts.iter().any(|e| e == ext) {
+                continue;
+            }
+            let modified = meta.modified().ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64).unwrap_or(0);
+            out.push(Entry { path: plain(item.path()), name, size: meta.len(), modified });
+            if out.len() >= MAX {
+                return Ok(out);
+            }
+        }
+    }
+    Ok(out)
+}
+
 #[tauri::command]
 fn fs_realpath(path: String) -> Result<String, String> {
     fs::canonicalize(expand(&path)).map(plain).map_err(err)
@@ -374,6 +424,7 @@ fn main() {
             fs_read_text,
             fs_write,
             fs_write_text,
+            fs_list,
             fs_mkdir,
             fs_rm,
             fs_realpath,
@@ -434,5 +485,30 @@ mod tests {
         add_to_config(&q, "y").unwrap();
         assert!(std::fs::read_to_string(&q).unwrap().contains("--mcp"));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod list_tests {
+    use super::*;
+
+    #[test]
+    fn lists_files_a_few_levels_down() {
+        let root = std::env::temp_dir().join(format!("fb-list-{}", std::process::id()));
+        let deep = root.join("a").join("b");
+        fs::create_dir_all(&deep).unwrap();
+        fs::create_dir_all(root.join("node_modules")).unwrap();
+        fs::write(root.join("pay.pdf"), b"x").unwrap();
+        fs::write(root.join("note.txt"), b"x").unwrap();
+        fs::write(deep.join("id.JPG"), b"x").unwrap();
+        fs::write(root.join("node_modules").join("skip.pdf"), b"x").unwrap();
+        let found = fs_list(plain(root.clone()), Some(2), Some(vec!["pdf".into(), ".jpg".into()])).unwrap();
+        let mut names: Vec<_> = found.iter().map(|e| e.name.clone()).collect();
+        names.sort();
+        assert_eq!(names, ["id.JPG", "pay.pdf"]);
+        assert!(found.iter().all(|e| e.size == 1 && e.modified > 0));
+        assert_eq!(fs_list(plain(root.clone()), Some(1), None).unwrap().len(), 2);
+        assert!(fs_list(plain(root.join("pay.pdf")), None, None).is_err());
+        fs::remove_dir_all(root).unwrap();
     }
 }
