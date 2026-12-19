@@ -132,21 +132,8 @@
   // ---------- reading a form ----------
   const GENERIC = /^(text|field|check ?box|fill|untitled|radio|dropdown|combo|list|button|txt|tf|cb)\s*\d*$/i;
   const SECTION = /^(part|section|step|schedule|appendix)\s*[\w\d]{1,4}\b|^[A-Z]\s*[.)\-–—:]\s+\S|^\d{1,2}\s*[.)]\s+[A-Z]/i;
-  // government forms are often locked against changes but not against opening; those can be read and filled
-  async function openForm(file) {
-    const L = await F.pdflib(), bytes = await file.arrayBuffer();
-    let doc;
-    try { doc = await L.PDFDocument.load(bytes, { ignoreEncryption: true }); } catch { throw new Error(file.name + ' could not be read as a PDF.'); }
-    if (doc.isEncrypted) {
-      try { doc = await L.PDFDocument.load(bytes, { password: '' }); }
-      catch { throw new Error(file.name + ' needs a password to open. Open it with Remove password first.'); }
-    }
-    let xfa = false;
-    try { xfa = !!doc.catalog.lookup(L.PDFName.of('AcroForm'))?.get(L.PDFName.of('XFA')); } catch { }
-    return { L, doc, xfa, bytes };
-  }
   async function readForm(file) {
-    const { L, doc, xfa, bytes } = await openForm(file);
+    const L = await F.pdflib(), { doc, xfa, bytes } = await F.loadForm(file);
     const form = doc.getForm(), all = form.getFields(), pages = doc.getPages(), J = await F.pdfjs();
     const pdf = await J.getDocument({ data: new Uint8Array(bytes.slice(0)), isEvalSupported: false, password: '' }).promise;
     const words = [];
@@ -445,7 +432,7 @@
       ctx.dropzone($('#fz'), PDF, async fs => {
         file = fs[0]; $('#frows').innerHTML = ''; $('#fgo').hidden = true; $('#fstat').textContent = 'Reading the form…';
         form = await readForm(file);
-        if (!form.fields.length) { $('#fstat').textContent = form.xfa ? 'This form is made for Adobe Acrobat Reader only (an XFA form), so Filebench can’t fill it. Open it in Adobe Acrobat Reader instead.' : 'This PDF has no boxes to fill in. Filling printed (flat) forms comes later.'; form = null; return; }
+        if (!form.fields.length) { $('#fstat').textContent = form.xfa ? F.XFA_ONLY : 'This PDF has no boxes to fill in. Filling printed (flat) forms comes later.'; form = null; return; }
         await match();
       });
       $('#fsave').onclick = async () => {

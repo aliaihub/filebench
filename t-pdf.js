@@ -187,11 +187,12 @@
   F.add({ id: 'fill-pdf-form', cat: 'pdf', name: 'Fill PDF form', d: 'Fill in a PDF’s form fields here, then flatten them so the answers print and can’t be changed.', kw: 'form fields acroform flatten application', kind: 'custom', accept: P,
     mount(el, ctx) {
       el.innerHTML = `<div class="work"><div class="box"><h3>Form</h3><div id="fz"></div><label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="fflat" checked>Flatten after filling</label><div class="go"><button class="btn pri" id="fsave" disabled>Save filled PDF</button></div></div><div class="box"><h3>Fields</h3><div id="ff" class="opts"><p class="hint">Add a PDF with form fields.</p></div></div></div>`;
+      if (window.FBDesktop?.ocr) el.querySelector('.work').insertAdjacentHTML('beforebegin', '<p class="hint">Want it filled in for you from your own details? Try <a href="#auto-fill-form">Fill a form for me</a>.</p>');
       let file, doc, form, L;
       const kind = f => f instanceof L.PDFCheckBox ? 'CheckBox' : f instanceof L.PDFRadioGroup ? 'RadioGroup' : f instanceof L.PDFDropdown ? 'Dropdown' : f instanceof L.PDFOptionList ? 'OptionList' : f instanceof L.PDFTextField ? 'TextField' : '';
       ctx.dropzone(el.querySelector('#fz'), P, async fs => {
-        file = fs[0]; L = await F.pdflib(); doc = await F.loadPdf(file); form = doc.getForm(); const fields = form.getFields(), box = el.querySelector('#ff');
-        if (!fields.length) { box.innerHTML = '<p class="hint">This PDF has no fillable fields.</p>'; return; }
+        file = fs[0]; L = await F.pdflib(); let xfa; ({ doc, xfa } = await F.loadForm(file)); form = doc.getForm(); const fields = form.getFields(), box = el.querySelector('#ff');
+        if (!fields.length) { box.innerHTML = `<p class="hint">${xfa ? F.XFA_ONLY : 'This PDF has no fillable fields.'}</p>`; return; }
         box.innerHTML = ''; fields.forEach((f, k) => {
           const t = kind(f), n = f.getName(), lab = document.createElement('label'); lab.className = 'full'; lab.textContent = n;
           let inp;
