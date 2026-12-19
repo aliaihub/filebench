@@ -35,6 +35,6 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Filebench ${{ github.ref_name }}
-          releaseBody: See the assets below to download Filebench for Windows.
+          releaseBody: Download the .exe below to install Filebench for Windows. What's new is in CHANGELOG.md. The installer isn't code-signed yet, so Windows may ask once - click More info, then Run anyway.
           releaseDraft: true
           includeUpdaterJson: true

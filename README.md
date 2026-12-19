@@ -4,7 +4,7 @@ A desktop app with 79 file tools that run on your own computer. Compress, conver
 
 There are two ways to run it:
 
-- **The Windows app.** Download the installer from [Releases](https://github.com/aliaihub/filebench/releases). It's about 3 MB, installs for your user only (no admin rights needed), includes the drag ring, and asks for no permissions.
+- **The Windows app.** Download the installer from [Releases](https://github.com/aliaihub/filebench/releases). It's about 3 MB, installs for your user only (no admin rights needed), includes the drag ring, and asks for no permissions. The installer isn't code-signed yet, so Windows may show *Windows protected your PC* the first time: click **More info**, then **Run anyway**.
 - **Inside the Claude desktop app.** Filebench is also a Claude artifact. Installed from the Claude desktop app, it gets its own window. Opened anywhere else, it shows an install page, with a link to use it in the browser.
 
 Both run the same tools from the same code.
