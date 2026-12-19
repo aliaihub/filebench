@@ -25,6 +25,7 @@ These two tools use the text recognition built into Windows, so they need the Wi
 
 - **Read text in images & scans.** Copies the words out of photos, screenshots and scanned PDFs. It reads any language you've added in Windows settings.
 - **Sort documents.** Drop a pile of scans and PDFs. Filebench reads each one, works out what it is (passport, ID, driver's licence, pay stub, bank statement, tax slip, bill, lease, receipt, insurance, employment letter, medical, school record), finds expiry dates, and gives you a ZIP sorted into folders, plus `summary.csv`. Each result says which words decided it and how sure it is, and it warns about documents that have expired or expire within three months.
+- **Explain a letter.** Drop a letter, bill or official notice. The AI on your computer explains it in plain words: who sent it, what it means, what you need to do and by when. It can answer in 13 languages. Every date and amount in the explanation is looked for in the letter, and any it can't find is flagged at the top. It needs the AI download below.
 
 ### AI on this computer
 
@@ -37,7 +38,7 @@ Click **AI** at the top of the Windows app to download an AI engine and a model,
 | Qwen3 4B Instruct (suits most computers) | 2.5 GB | Apache 2.0 | huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF |
 | Qwen3 8B (large) | 5.0 GB | Apache 2.0 | huggingface.co/unsloth/Qwen3-8B-GGUF |
 
-Everything is kept in `%USERPROFILE%\.filebench\ai`, and the panel removes it again. The panel suggests the model that suits your computer's memory and graphics card, and has a box to try it. The engine listens on `127.0.0.1` only and stops with the app. The AI features that use it (letters, forms, packets) come next.
+Everything is kept in `%USERPROFILE%\.filebench\ai`, and the panel removes it again. The panel suggests the model that suits your computer's memory and graphics card, and has a box to try it. The engine listens on `127.0.0.1` only and stops with the app. *Explain a letter* uses it. Forms and packets come next.
 
 ### Use it from AI apps
 

@@ -40,7 +40,8 @@
     { l: 'Share photos safely', s: 'Strip location, then shrink', go: 'r-safe-photos', c: 'recipe' },
     { l: 'Sign a PDF', s: 'Draw or type a signature', go: 'sign-pdf', c: 'pdf' },
     { l: 'Merge PDFs', s: 'Many into one', go: 'merge-pdf', c: 'pdf' },
-    { l: 'Turn a clip into a GIF', s: 'For chat and docs', go: 'video-to-gif', c: 'video' },
+    // in the Windows app, the AI one takes the last place
+    window.FBDesktop?.ai ? { l: 'Explain a letter', s: 'In plain words, by AI on this computer', go: 'explain-letter', c: 'text' } : { l: 'Turn a clip into a GIF', s: 'For chat and docs', go: 'video-to-gif', c: 'video' },
   ];
   // ---------- recipes: several tools in a row, run as one ----------
   const RECIPES = [

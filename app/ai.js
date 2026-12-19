@@ -17,6 +17,7 @@
       const messages = [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: prompt }];
       return (await A.chat(messages, { maxTokens, model })).text;
     },
+    open: () => panel(),
   };
 
   const gb = n => (n / 1e9).toFixed(n >= 1e10 ? 0 : 1) + ' GB';
