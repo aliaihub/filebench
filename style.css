@@ -363,6 +363,6 @@ body.ghost #shelf{display:none}
 .fillme .frows li.got{border-left-color:var(--ok)}
 .fillme .frows label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
 .fillme .frows label:has(input[type=checkbox]){flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:10px}
-.fillme .frows input[type=text],.fillme .frows select{min-height:38px;padding:7px 10px}
+.fillme .frows input[type=text],.fillme .frows input[type=date],.fillme .frows select{min-height:38px;padding:7px 10px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--field);font:inherit;color:inherit}
 .fillme .frows .hint{margin:4px 0 0;font-size:12px}
 @media (max-width:700px){.fillme .plist fieldset{grid-template-columns:minmax(0,1fr)}}

@@ -131,47 +131,103 @@
 
   // ---------- reading a form ----------
   const GENERIC = /^(text|field|check ?box|fill|untitled|radio|dropdown|combo|list|button|txt|tf|cb)\s*\d*$/i;
+  const SECTION = /^(part|section|step|schedule|appendix)\s*[\w\d]{1,4}\b|^[A-Z]\s*[.)\-–—:]\s+\S|^\d{1,2}\s*[.)]\s+[A-Z]/i;
+  // government forms are often locked against changes but not against opening; those can be read and filled
+  async function openForm(file) {
+    const L = await F.pdflib(), bytes = await file.arrayBuffer();
+    let doc;
+    try { doc = await L.PDFDocument.load(bytes, { ignoreEncryption: true }); } catch { throw new Error(file.name + ' could not be read as a PDF.'); }
+    if (doc.isEncrypted) {
+      try { doc = await L.PDFDocument.load(bytes, { password: '' }); }
+      catch { throw new Error(file.name + ' needs a password to open. Open it with Remove password first.'); }
+    }
+    let xfa = false;
+    try { xfa = !!doc.catalog.lookup(L.PDFName.of('AcroForm'))?.get(L.PDFName.of('XFA')); } catch { }
+    return { L, doc, xfa, bytes };
+  }
   async function readForm(file) {
-    const L = await F.pdflib(), doc = await F.loadPdf(file), form = doc.getForm(), fields = form.getFields();
-    const pages = doc.getPages(), J = await F.pdfjs();
-    const pdf = await J.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+    const { L, doc, xfa, bytes } = await openForm(file);
+    const form = doc.getForm(), all = form.getFields(), pages = doc.getPages(), J = await F.pdfjs();
+    const pdf = await J.getDocument({ data: new Uint8Array(bytes.slice(0)), isEvalSupported: false, password: '' }).promise;
     const words = [];
-    for (let i = 1; i <= Math.min(pdf.numPages, 30); i++) words[i - 1] = (await (await pdf.getPage(i)).getTextContent()).items.filter(t => t.str.trim()).map(t => ({ s: t.str.trim(), x: t.transform[4], y: t.transform[5], w: t.width }));
+    for (let i = 1; i <= Math.min(pdf.numPages, 30); i++) words[i - 1] = (await (await pdf.getPage(i)).getTextContent()).items.filter(t => t.str.trim()).map(t => ({ s: t.str.trim(), x: t.transform[4], y: t.transform[5], w: t.width, h: t.height || Math.abs(t.transform[3]) }));
     const kind = f => f instanceof L.PDFCheckBox ? 'check' : f instanceof L.PDFRadioGroup ? 'radio' : f instanceof L.PDFDropdown || f instanceof L.PDFOptionList ? 'list' : f instanceof L.PDFTextField ? 'text' : '';
     const tip = f => { try { const t = f.acroField.dict.get(L.PDFName.of('TU')); return t ? t.decodeText().trim() : ''; } catch { return ''; } };
-    // the printed words closest to the box: on its line to the left, or just above it
+    const place = w => { const r = w.getRectangle(), pi = pages.findIndex(p => p.ref === w.P()); return { r, pi: pi < 0 ? 0 : pi, list: words[pi < 0 ? 0 : pi] || [] }; };
+    // the printed words for a box: on its line to the left first, else just above it
     function near(f) {
       const w = f.acroField.getWidgets()[0]; if (!w) return '';
-      const r = w.getRectangle(), pi = pages.findIndex(p => p.ref === w.P()), list = words[pi < 0 ? 0 : pi] || [];
-      let best = null, bd = 1e9;
+      const { r, list } = place(w);
+      let left = null, ld = 1e9, up = null, ud = 1e9;
       for (const t of list) {
-        const left = r.x - (t.x + t.w), above = t.y - (r.y + r.height), midY = Math.abs(t.y - (r.y + r.height / 2 - 3));
-        let d = 1e9;
-        if (left > -4 && left < 360 && midY < r.height / 2 + 6) d = left;
-        else if (above > -2 && above < 26 && t.x < r.x + r.width && t.x + t.w > r.x - 10) d = above * 3 + Math.abs(t.x - r.x) / 10;
-        if (d < bd) { bd = d; best = t; }
+        const l = r.x - (t.x + t.w), above = t.y - (r.y + r.height), midY = Math.abs(t.y - (r.y + r.height / 2 - 3));
+        if (l > -4 && l < 360 && midY < r.height / 2 + 6 && l < ld) { ld = l; left = t; }
+        else if (above > -2 && above < 26 && t.x < r.x + r.width && t.x + t.w > r.x - 10) { const d = above * 3 + Math.abs(t.x - r.x) / 10; if (d < ud) { ud = d; up = t; } }
       }
-      return best ? best.s : '';
+      return (left || up)?.s || '';
     }
+    // the words just to the right of a tick box or radio button
+    const rightOf = w => { const { r, list } = place(w); return list.filter(t => Math.abs(t.y - (r.y + r.height / 2 - 3)) < r.height / 2 + 6 && t.x >= r.x + r.width - 2 && t.x - (r.x + r.width) < 90).sort((a, b) => a.x - b.x)[0]?.s || ''; };
     // a tick box: its own words are to its right, and the question is at the start of its line or just above
     function tick(f) {
       const w = f.acroField.getWidgets()[0]; if (!w) return '';
-      const r = w.getRectangle(), pi = pages.findIndex(p => p.ref === w.P()), list = words[pi < 0 ? 0 : pi] || [];
+      const { r, list } = place(w);
       const line = list.filter(t => Math.abs(t.y - (r.y + r.height / 2 - 3)) < r.height / 2 + 6);
-      const own = line.filter(t => t.x >= r.x + r.width - 2 && t.x - (r.x + r.width) < 90).sort((a, b) => a.x - b.x)[0];
       const q = line.filter(t => t.x + t.w < r.x).sort((a, b) => a.x - b.x)[0] || list.filter(t => t.y > r.y + r.height && t.y - (r.y + r.height) < 30).sort((a, b) => a.y - b.y)[0];
-      return [q?.s, own?.s].filter(Boolean).join(' ');
+      return [q?.s, rightOf(w)].filter(Boolean).join(' ');
     }
+    // section headings ("Part B - Your spouse"), so plain "Family name" boxes under them aren't taken as yours
+    const bands = pages.map(() => []);
+    for (const f of all) for (const w of f.acroField.getWidgets()) { const { r, pi } = place(w); bands[pi]?.push(r); }
+    const sizes = words.flat().map(t => t.h).sort((a, b) => a - b), body = sizes[sizes.length >> 1] || 10, biggest = sizes[sizes.length - 1] || 10;
+    const heads = [];
+    words.forEach((list, pi) => {
+      const lines = [];
+      for (const t of [...list].sort((a, b) => b.y - a.y || a.x - b.x)) { const l = lines.find(l => Math.abs(l.y - t.y) < 3); if (l) { l.ts.push(t); l.h = Math.max(l.h, t.h); } else lines.push({ y: t.y, h: t.h, ts: [t] }); }
+      for (const l of lines) {
+        if (bands[pi].some(r => l.y > r.y - 4 && l.y < r.y + r.height + 4)) continue;   // the label of a box, not a heading
+        const text = l.ts.sort((a, b) => a.x - b.x).map(t => t.s).join(' ').trim();
+        const strong = SECTION.test(text) || l.h >= body * 1.15, caps = text.length > 5 && text === text.toUpperCase() && /\p{Lu}{3}/u.test(text);
+        if (strong || caps) heads.push({ pi, y: l.y, text, strong, title: !SECTION.test(text) && l.h >= biggest - 0.5 });
+      }
+    });
+    const firstTitle = heads.find(h => h.pi === 0); if (firstTitle?.title) heads.splice(heads.indexOf(firstTitle), 1);   // the form's own title
+    function about(w) {
+      const { r, pi } = place(w), top = r.y + r.height, seen = [];
+      for (let i = heads.length - 1; i >= 0; i--) {
+        const h = heads[i]; if (h.pi > pi || (h.pi === pi && h.y <= top)) continue;
+        seen.push(h.text); if (h.strong) break;
+      }
+      return seen.find(t => OTHER.test(t.toLowerCase().replace(/[’']/g, "'"))) || '';
+    }
+    const fields = all.filter(f => { try { return !f.isReadOnly(); } catch { return true; } });   // office-use and calculated boxes are left alone
     const out = fields.map((f, i) => {
       const k = kind(f); if (!k) return null;
-      const name = f.getName(), t = tip(f), n = k === 'check' ? tick(f) : near(f);
+      const name = f.getName(), t = tip(f), n = k === 'check' ? tick(f) : near(f), w = f.acroField.getWidgets()[0];
       // a name like "Text12" says nothing; one like "FamilyName" or "Applicant.DOB" does
-      const said = name.split('.').pop().replace(/\[\d+\]/g, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim();
+      const parts = name.split('.').map(x => x.replace(/\[\d+\]/g, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim());
+      const said = parts.pop();
       const label = t || (GENERIC.test(said) ? n || said : said + (n && !said.toLowerCase().includes(n.toLowerCase()) ? ' (' + n + ')' : ''));
       const blank = GENERIC.test(label.trim());   // nothing to go on: left for the person
-      return { i, f, k, name, blank, label: label.replace(/\s+/g, ' ').slice(0, 120), options: k === 'radio' || k === 'list' ? f.getOptions() : [], exportValue: k === 'check' ? n : '' };
+      const other = (OTHER.test(parts.join(' ').toLowerCase()) ? parts.join(' ') : '') || (w ? about(w) : '');
+      let options = [], optMap = null, existing = '';
+      if (k === 'radio') {
+        // buttons often say "0", "1", "2" inside; the words printed next to each are what they mean
+        optMap = {};
+        for (const wd of f.acroField.getWidgets()) { let v = ''; try { v = wd.getOnValue()?.decodeText?.() ?? ''; } catch { } if (!v) continue; const l = rightOf(wd) || v; if (!(l in optMap)) optMap[l] = v; }
+        options = Object.keys(optMap); if (!options.length) { options = f.getOptions(); optMap = null; }
+      } else if (k === 'list') options = f.getOptions();
+      try {
+        if (k === 'text') existing = f.getText() || '';
+        else if (k === 'check') existing = f.isChecked() ? 'yes' : '';
+        else if (k === 'radio') { const v = f.getSelected() || ''; existing = optMap ? Object.keys(optMap).find(l => optMap[l] === v) || v : v; }
+        else existing = (f.getSelected() || [])[0] || '';
+      } catch { }
+      let max = 0, multi = false;
+      if (k === 'text') { try { max = f.getMaxLength() || 0; multi = f.isMultiline(); } catch { } }
+      return { i, f, k, name, blank, label: label.replace(/\s+/g, ' ').slice(0, 120), options, optMap, existing: existing.trim(), max, multi, other: other.slice(0, 80), exportValue: k === 'check' ? n : '' };
     }).filter(Boolean);
-    return { L, doc, form, fields: out };
+    return { L, doc, form, fields: out, xfa };
   }
 
   // boxes never filled from your details, whatever matched them: someone else's, another name of yours, a signature
@@ -208,29 +264,85 @@
     single: ['single', 'never married', 'célibataire', 'soltero'], married: ['married', 'marié', 'mariée', 'casado'], 'common-law': ['common-law', 'common law', 'conjoint de fait'], divorced: ['divorced', 'divorcé', 'divorcée'], separated: ['separated', 'séparé', 'séparée'], widowed: ['widowed', 'veuf', 'veuve'] };
   const words = v => { const w = String(v).toLowerCase().trim(); for (const [k, list] of Object.entries(SAME)) if (k.toLowerCase() === w || list.includes(w)) return [k.toLowerCase(), ...list]; return [w]; };
   const has = (text, w) => new RegExp(`(^|[^\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\p{L}]|$)`, 'iu').test(text);   // whole words: "male" isn't in "female"
+  // dropdowns often hold codes: CAN for Canada, AB for Alberta; and nationality may read "Canadian"
+  const PROV = { AB: 'Alberta', BC: 'British Columbia', MB: 'Manitoba', NB: 'New Brunswick', NL: 'Newfoundland and Labrador', NS: 'Nova Scotia', NT: 'Northwest Territories', NU: 'Nunavut', ON: 'Ontario', PE: 'Prince Edward Island', QC: 'Quebec', SK: 'Saskatchewan', YT: 'Yukon' };
+  const longName = o => { const t = o.trim(); return /^[A-Z]{3}$/.test(t) ? country(t) : PROV[t.toUpperCase()] || t; };
+  const sameCountry = (a, b) => { a = a.toLowerCase(); b = b.toLowerCase(); let n = 0; while (n < a.length && a[n] === b[n]) n++; return n >= 4 && n >= 0.8 * Math.min(a.length, b.length); };
   function pick(options, v) {
     const want = words(v);
-    return options.find(o => want.includes(o.toLowerCase().trim())) || options.find(o => want.some(w => w.length > 1 && has(o, w))) || '';
+    return options.find(o => want.includes(o.toLowerCase().trim())) || options.find(o => want.some(w => w.length > 1 && has(o, w)))
+      || options.find(o => longName(o).toLowerCase() === String(v).toLowerCase().trim())
+      || options.filter(o => sameCountry(longName(o), String(v))).sort((a, b) => longName(b).length - longName(a).length)[0] || '';
   }
-  function dateFor(iso, label) {
-    const [y, m, d] = iso.split('-'), s = label.toLowerCase();
-    if (/dd\s*[\/.-]\s*mm\s*[\/.-]\s*yy/.test(s)) return `${d}/${m}/${y}`;
-    if (/mm\s*[\/.-]\s*dd\s*[\/.-]\s*yy/.test(s)) return `${m}/${d}/${y}`;
-    if (/yyyy\s*[\/.-]\s*mm\s*[\/.-]\s*dd/.test(s)) return `${y}-${m}-${d}`;
-    return iso;
+  // a date in the format the box asks for: DD/MM/YYYY, YYYY/MM/DD, DD-MMM-YYYY, DDMMYYYY…
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  function dateFor(iso, label, max = 0) {
+    const [y, m, d] = iso.split('-'), tok = '(dd|mmm|mm|yyyy|yy|jj|aaaa)';
+    const f = label.match(new RegExp(`\\b${tok}(\\s*[\\/.\\- ]?\\s*)${tok}\\2${tok}\\b`, 'i'));
+    const put = t => ({ dd: d, jj: d, mm: m, mmm: t === 'MMM' ? MON[+m - 1] : MON[+m - 1][0] + MON[+m - 1].slice(1).toLowerCase(), yyyy: y, aaaa: y, yy: y.slice(2) })[t.toLowerCase()];
+    let out = f ? [f[1], f[3], f[4]].map(put).join(f[2].trim() || (f[2] ? ' ' : '')) : iso;
+    if (max && out.length > max) out = out.replace(/[\s\/.\-]/g, '');   // letter-by-letter boxes: no separators
+    if (max && out.length > max && !f) out = y + m + d;
+    return out;
   }
+  // too long for a box with a set length: drop spaces and dashes (postal codes, phone numbers, SINs)
+  const fit = (v, max) => !max || v.length <= max ? v : v.replace(/[\s\-().\/]/g, '');
+  const address = () => [[val('address_unit') && val('address_unit') + '-', val('address_street')].filter(Boolean).join(''), [val('address_city'), val('address_province'), val('address_postal_code')].filter(Boolean).join(' '), val('address_country')].filter(Boolean).join('\n');
   function answer(row, key) {
-    const [k, part] = key.split(':'), raw = k === 'full_name' ? full() : val(k);
+    const [k, part] = key.split(':');
+    let raw = k === 'full_name' ? full() : val(k);
+    if (k === 'address_street' && row.multi && !/street|line|rue/i.test(row.label)) raw = address();   // one big box for the whole address
     if (!raw) return '';
     if (BY[k].d && /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
       if (part) return { year: raw.slice(0, 4), month: raw.slice(5, 7), day: raw.slice(8, 10) }[part];
-      return dateFor(raw, row.label);
+      return dateFor(raw, row.label, row.max);
     }
     if (row.k === 'check') return words(raw).some(w => has(row.label, w)) ? 'yes' : '';
     if (row.options.length) return pick(row.options, raw);
-    return raw;
+    return fit(raw, row.max);
   }
+  // date boxes get a date picker, whose answer is written the way the box wants
+  const DATEISH = /\bdate\b|\bdob\b|d\.o\.b|\b(dd|jj)\s*[\/.\- ]?\s*(mm|mmm)\b|\bmm\s*[\/.\- ]?\s*dd\b|\byyyy\b|expir|valid until|born on|issued on|date de|fecha/i;
+  const isDate = r => r.k === 'text' && !r.multi && (!r.max || r.max >= 6) && !(r.key || '').includes(':') && (BY[(r.key || '').split(':')[0]]?.d || DATEISH.test(r.label)) && !/^\(?(yyyy|yy|year|mm|month|dd|day)\)?$/i.test(r.label.trim());
+  const isoOf = (v, r) => { if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v; const k = BY[(r.key || '').split(':')[0]]; const raw = k?.d ? val(k.k) : ''; return raw && dateFor(raw, r.label, r.max) === v ? raw : ''; };
   const source = k => { const d = profile.details[k.split(':')[0]]; return k.startsWith('full_name') && !d ? 'your given and family names' : d?.from ? 'from ' + d.from : 'typed by you'; };
+
+  // the letters the PDF's built-in font can draw; others are left for the PDF reader to draw
+  const WINANSI = /^[\t\n\r\x20-\x7E\xA0-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/;
+  // fill a fresh copy of the original with the answers; boxes that refuse an answer are reported, not hidden
+  async function fillCopy(file, answers, flatten) {
+    const put = async () => {
+      const copy = await readForm(file), failed = [];
+      for (const r of copy.fields) {
+        const v = answers.get(r.i) ?? '';
+        try {
+          if (r.k === 'check') v ? r.f.check() : r.f.uncheck();
+          else if (r.k === 'radio') { if (v) r.f.select(r.optMap?.[v] ?? v); }
+          else if (r.k === 'list') { if (v) r.f.select(v); }
+          else {
+            // a big box set to "auto" text size draws a long address too large to fit
+            // several lines in a big box: shrink the text size until every line fits
+            if (r.multi && v.includes('\n')) { try {
+              const size = +((r.f.acroField.getDefaultAppearance() || '').match(/([\d.]+)\s+Tf/) || [])[1] || 0, h = r.f.acroField.getWidgets()[0].getRectangle().height;
+              const fits = Math.floor((h - 4) / (v.split('\n').length * 1.25));
+              if (!size || size > fits) r.f.setFontSize(Math.max(6, Math.min(10, fits)));
+            } catch { } }
+            r.f.setText(v);
+          }
+        } catch { if (v) failed.push(r.label || r.name); }
+      }
+      return { copy, failed };
+    };
+    let { copy, failed } = await put();
+    const drawable = [...answers.values()].every(v => !v || WINANSI.test(v));
+    try { if (!drawable) throw 0; if (flatten) copy.form.flatten(); return { bytes: await copy.doc.save(), failed, plain: false }; }
+    catch {
+      // letters the built-in PDF font can't draw (Persian, Arabic, Chinese…): save the answers and let the reader draw them
+      ({ copy, failed } = await put());
+      copy.form.acroForm.dict.set(copy.L.PDFName.of('NeedAppearances'), copy.L.PDFBool.True);
+      return { bytes: await copy.doc.save({ updateFieldAppearances: false }), failed, plain: true };
+    }
+  }
 
   // ---------- the tool ----------
   F.add({
@@ -288,14 +400,19 @@
       // the form
       async function match() {
         const rows = form.fields;
-        rows.forEach(r => { r.key = byRule(r.label); r.how = r.key ? 'label' : ''; });
-        const rest = rows.filter(r => !r.key && !r.blank && allowed(r.label, ''));
+        rows.forEach(r => { r.key = byRule(r.label); if (r.other && r.key && !r.key.startsWith('employer')) r.key = null; r.how = r.key ? 'label' : ''; });
+        const rest = rows.filter(r => !r.key && !r.blank && !r.other && allowed(r.label, ''));
         if (rest.length && F.ai && await F.ai.ready()) {
           $('#fstat').textContent = `Working out ${rest.length} box${rest.length > 1 ? 'es' : ''} with the AI on this computer…`;
           try { const ai = await byAI(rest); rest.forEach(r => { if (ai[r.i]) { r.key = ai[r.i]; r.how = 'AI'; } }); }
           catch (err) { F.toast('The AI couldn’t help: ' + String(err.message || err).replace(/^[A-Z]+: /, '')); }
         }
-        rows.forEach(r => { r.value = r.key ? answer(r, r.key) : ''; });
+        rows.forEach(r => {
+          r.mine = r.key ? answer(r, r.key) : '';
+          // an answer already in the form stays; yours is shown next to it
+          if (r.existing) { r.value = r.existing; r.how = 'form'; } else r.value = r.mine;
+          r.iso = isDate(r) ? isoOf(r.value, r) : '';
+        });
         draw();
       }
       function draw() {
@@ -305,36 +422,38 @@
           let input;
           if (r.k === 'check') input = `<input type="checkbox" data-n="${n}"${r.value ? ' checked' : ''}>`;
           else if (r.options.length) input = `<select data-n="${n}"><option value=""></option>${r.options.map(o => `<option${o === r.value ? ' selected' : ''}>${E(o)}</option>`).join('')}</select>`;
-          else input = `<input type="text" data-n="${n}" value="${E(r.value)}">`;
-          const from = r.value ? `${E(BY[r.key.split(':')[0]].l)}${r.key.includes(':') ? ' (' + r.key.split(':')[1] + ')' : ''} · ${E(source(r.key))}${r.how === 'AI' ? ' · matched by the AI' : ''}` : r.key ? `${E(BY[r.key.split(':')[0]].l)}: not in your details yet` : '';
+          else if (isDate(r) && (r.iso || !r.value)) input = `<input type="date" data-n="${n}" value="${E(r.iso)}">`;
+          else input = `<input type="text" data-n="${n}" value="${E(r.value)}"${r.max ? ` maxlength="${r.max}"` : ''}>`;
+          const what = r.key ? E(BY[r.key.split(':')[0]].l) + (r.key.includes(':') ? ' (' + r.key.split(':')[1] + ')' : '') : '';
+          const from = [
+            r.how === 'form' ? 'Already in the form' + (r.mine && r.mine !== r.value ? ` · your details say ${E(r.mine)}` : '') : r.value && r.key ? `${what} · ${E(source(r.key))}${r.how === 'AI' ? ' · matched by the AI' : ''}` : r.key ? `${what}: not in your details yet` : '',
+            r.other ? `About someone else (${E(r.other)}), so it's left for you` : '',
+            r.iso && r.value !== r.iso ? `<span class="fmt">Goes in as ${E(r.value)}</span>` : '',
+            r.max && r.value.length > r.max ? `Too long: this box takes ${r.max} characters` : '',
+            r.value && !WINANSI.test(r.value) ? 'Uses letters some PDF readers can’t show, so check the saved copy. Forms usually want names as in your passport' : '',
+          ].filter(Boolean).join(' · ');
           return `<li class="${r.value ? 'got' : ''}"><label><span>${E(r.label || r.name)}</span>${input}</label>${from ? `<p class="hint">${from}</p>` : ''}</li>`;
         }).join('')}</ul>`;
         $('#fgo').hidden = false;
       }
       $('#frows').addEventListener('change', e => {
         const n = e.target.dataset.n; if (n === undefined) return;
-        const r = form.fields[+n]; r.value = e.target.type === 'checkbox' ? (e.target.checked ? 'yes' : '') : e.target.value; r.how = 'you';
+        const r = form.fields[+n]; r.how = 'you';
+        if (e.target.type === 'date') { r.iso = e.target.value; r.value = r.iso ? dateFor(r.iso, r.label, r.max) : ''; const h = e.target.closest('li').querySelector('.fmt'); if (h) h.textContent = r.value && r.value !== r.iso ? 'Goes in as ' + r.value : ''; else if (r.value !== r.iso) e.target.closest('li').insertAdjacentHTML('beforeend', `<p class="hint"><span class="fmt">Goes in as ${E(r.value)}</span></p>`); }
+        else r.value = e.target.type === 'checkbox' ? (e.target.checked ? 'yes' : '') : e.target.value;
       });
       ctx.dropzone($('#fz'), PDF, async fs => {
         file = fs[0]; $('#frows').innerHTML = ''; $('#fgo').hidden = true; $('#fstat').textContent = 'Reading the form…';
         form = await readForm(file);
-        if (!form.fields.length) { $('#fstat').textContent = 'This PDF has no boxes to fill in. Filling printed (flat) forms comes later.'; form = null; return; }
+        if (!form.fields.length) { $('#fstat').textContent = form.xfa ? 'This form is made for Adobe Acrobat Reader only (an XFA form), so Filebench can’t fill it. Open it in Adobe Acrobat Reader instead.' : 'This PDF has no boxes to fill in. Filling printed (flat) forms comes later.'; form = null; return; }
         await match();
       });
       $('#fsave').onclick = async () => {
         if (!form) return;
-        // fill a fresh copy of the original, so the page keeps its answers and can be saved again
-        const copy = await readForm(file);
-        for (const r of copy.fields) {
-          r.value = form.fields.find(x => x.i === r.i)?.value || '';
-          try {
-            if (r.k === 'check') r.value ? r.f.check() : r.f.uncheck();
-            else if (r.k === 'radio' || r.k === 'list') { if (r.value) r.f.select(r.value); }
-            else r.f.setText(r.value);
-          } catch { /* a box that won't take the value stays as it was */ }
-        }
-        if ($('#fflat').checked) copy.form.flatten();
-        ctx.save(F.rename(file.name, 'pdf', 'filled'), new Blob([await copy.doc.save()], { type: 'application/pdf' }));
+        const r = await fillCopy(file, new Map(form.fields.map(x => [x.i, x.value])), $('#fflat').checked);
+        if (r.failed.length) F.toast(`${r.failed.length} box${r.failed.length > 1 ? 'es' : ''} wouldn’t take the answer: ${r.failed.slice(0, 3).join(', ')}${r.failed.length > 3 ? '…' : ''}`);
+        else if (r.plain) F.toast('Saved. Some answers use letters this form’s font can’t show, so your PDF reader draws them' + ($('#fflat').checked ? ', and the form couldn’t be flattened.' : '.'));
+        ctx.save(F.rename(file.name, 'pdf', 'filled'), new Blob([r.bytes], { type: 'application/pdf' }));
       };
 
       load().then(drawProfile);
@@ -342,5 +461,5 @@
   });
 
   // for tests
-  F.forms = { has, KEYS, byRule, byAI, readDetails, mrz, dateFor, pick, readForm, answer, use: p => { profile = p; } };
+  F.forms = { has, KEYS, byRule, byAI, readDetails, mrz, dateFor, pick, readForm, answer, fillCopy, isDate, isoOf, use: p => { profile = p; } };
 })();
