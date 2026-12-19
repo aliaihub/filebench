@@ -42,11 +42,12 @@
 
   function row(i, s) {
     const p = progress[i.id], rec = i.kind === 'model' && recommend(s) === i.id;
+    const have = s.items.some(x => x.kind === 'model' && x.installed);
     let right;
     if (i.downloading || p) {
       const pct = p?.total ? Math.floor(p.done / p.total * 100) : 0;
       right = p?.stage === 'unpacking' ? '<span class="hint">Unpacking…</span>'
-        : p?.done === p?.total && p?.total ? '<span class="hint">Checking…</span>'
+        : p?.done === p?.total && p?.total ? '<span class="hint">Checking the file…</span>'
           : `<div class="aibar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><span class="hint">${p ? amount(p.done) + ' of ' + amount(p.total) : 'Starting…'}</span><button class="btn" data-a="cancel" data-id="${i.id}">Cancel</button>`;
     }
     else if (i.installed) {
@@ -55,7 +56,7 @@
           : `<button class="btn" data-a="use" data-id="${i.id}">${s.chosen === i.id ? 'Load' : 'Use this'}</button>`;
       right += `<button class="btn" data-a="remove" data-id="${i.id}">Remove</button>`;
     }
-    else right = `<button class="btn ${rec ? 'pri' : ''}" data-a="ask" data-id="${i.id}">${i.partial ? `Carry on (${Math.floor(i.partial / i.size * 100)}%)` : 'Download'}</button>`;
+    else right = `<button class="btn ${rec && !have ? 'pri' : ''}" data-a="ask" data-id="${i.id}">${i.partial ? `Carry on (${Math.floor(i.partial / i.size * 100)}%)` : 'Download'}</button>`;
     return `<li class="airow"><div><b>${E(i.name)}</b>${rec ? ' <span class="tag">Suits this computer</span>' : ''}<span class="hint"> · ${amount(i.size)}</span><p>${E(i.about)}</p><p class="hint">${E(i.license)} licence · from ${E(i.source)}</p></div><div class="aiact">${right}</div></li>`;
   }
 
@@ -123,7 +124,7 @@
       b.disabled = true; out.textContent = 'Thinking… (the first answer takes longer while the model loads)';
       try {
         const r = await A.chat([{ role: 'system', content: 'You are a helpful assistant inside Filebench, a file tools app. Answer briefly and plainly.' }, { role: 'user', content: q }], { maxTokens: 400 });
-        const speed = r.tokens && r.seconds ? ` · ${Math.round(r.tokens / r.seconds)} words a second, roughly` : '';
+        const speed = r.tokens_per_second ? ` · about ${Math.round(r.tokens_per_second * 0.75)} words a second` : '';
         el.dataset.ans = `${E(r.text)}<p class="hint">${E(status.items.find(i => i.id === r.model)?.name || r.model)} · ${r.seconds.toFixed(1)} s${speed}</p>`;
         out.innerHTML = el.dataset.ans;
       } catch (e) { out.innerHTML = `<span class="err">${E(String(e.message || e).replace(/^[A-Z]+: /, ''))}</span>`; }

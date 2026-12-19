@@ -135,6 +135,8 @@ struct Server {
     child: Child,
     port: u16,
     model: &'static str,
+    /// the engine answers only requests that carry this key, so web pages and other programs can't use it
+    key: String,
 }
 
 #[derive(Default)]
@@ -480,7 +482,7 @@ fn free_port() -> Result<u16, String> {
 }
 
 /// Start the engine with a model, unless it's already running with it. Returns the port.
-async fn ensure(app: &AppHandle, id: &str) -> Result<u16, String> {
+async fn ensure(app: &AppHandle, id: &str) -> Result<(u16, String), String> {
     let i = item(id)?;
     if i.kind != "model" {
         return Err("EINVAL: that isn't a model".into());
@@ -496,12 +498,13 @@ async fn ensure(app: &AppHandle, id: &str) -> Result<u16, String> {
         let mut s = state.server.lock().unwrap();
         if let Some(cur) = s.as_mut() {
             if cur.model == i.id && cur.child.try_wait().ok().flatten().is_none() {
-                return Ok(cur.port);
+                return Ok((cur.port, cur.key.clone()));
             }
         }
     }
     stop(&state);
     let port = free_port()?;
+    let key = crate::bridge::new_key();
     let log = std::fs::File::create(dir().join("engine.log")).map_err(crate::err)?;
     let mut cmd = Command::new(engine_exe());
     cmd.current_dir(engine_dir())
@@ -510,13 +513,14 @@ async fn ensure(app: &AppHandle, id: &str) -> Result<u16, String> {
         .args(["--host", "127.0.0.1", "--port", &port.to_string()])
         // as many layers on the graphics card as fit; the rest stays on the processor
         .args(["-ngl", "999", "-c", "8192", "--jinja"])
+        .args(["--api-key", &key])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(log);
     let child = crate::quiet(&mut cmd).spawn().map_err(|e| format!("Couldn't start the AI engine: {e}"))?;
     #[cfg(windows)]
     tie_to_app(&state, &child);
-    *state.server.lock().unwrap() = Some(Server { child, port, model: i.id });
+    *state.server.lock().unwrap() = Some(Server { child, port, model: i.id, key: key.clone() });
     let _ = std::fs::write(dir().join("chosen.txt"), i.id);
 
     // loading a model takes a few seconds; the engine says when it's ready
@@ -533,7 +537,14 @@ async fn ensure(app: &AppHandle, id: &str) -> Result<u16, String> {
         }
         if let Ok(r) = client.get(format!("http://127.0.0.1:{port}/health")).send().await {
             if r.status().is_success() {
-                return Ok(port);
+                // the first answer is slow while the graphics card gets ready; do that now, not on the person's question
+                let _ = client
+                    .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
+                    .bearer_auth(&key)
+                    .json(&json!({ "messages": [{ "role": "user", "content": "Hi" }], "max_tokens": 1 }))
+                    .send()
+                    .await;
+                return Ok((port, key));
             }
         }
         if t0.elapsed() > Duration::from_secs(180) {
@@ -597,11 +608,12 @@ pub async fn ai_chat(app: AppHandle, messages: Vec<Value>, model: Option<String>
         Some(m) => m,
         None => pick(&app.state::<Ai>()).ok_or("ENOENT: no AI model is downloaded yet")?.to_string(),
     };
-    let port = ensure(&app, &id).await?;
+    let (port, key) = ensure(&app, &id).await?;
     let client = local()?;
     let t0 = Instant::now();
     let res: Value = client
         .post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
+        .bearer_auth(&key)
         .json(&json!({
             "messages": messages,
             "max_tokens": max_tokens.unwrap_or(800),
@@ -620,7 +632,9 @@ pub async fn ai_chat(app: AppHandle, messages: Vec<Value>, model: Option<String>
     let text = clean(res["choices"][0]["message"]["content"].as_str().unwrap_or(""));
     let tokens = res["usage"]["completion_tokens"].as_u64().unwrap_or(0);
     let secs = t0.elapsed().as_secs_f64();
-    Ok(json!({ "text": text, "model": id, "seconds": secs, "tokens": tokens }))
+    // the engine's own measure of how fast it wrote, without loading and reading the question
+    let speed = res["timings"]["predicted_per_second"].as_f64().unwrap_or(0.0);
+    Ok(json!({ "text": text, "model": id, "seconds": secs, "tokens": tokens, "tokens_per_second": speed }))
 }
 
 #[cfg(test)]

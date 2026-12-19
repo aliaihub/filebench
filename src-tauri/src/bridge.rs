@@ -29,7 +29,7 @@ pub struct Bridge {
 }
 
 /// A long random key, from the random keys the standard library gives each hasher.
-fn new_key() -> String {
+pub fn new_key() -> String {
     (0..4)
         .map(|i| {
             let mut h = std::collections::hash_map::RandomState::new().build_hasher();
