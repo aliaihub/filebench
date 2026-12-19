@@ -25,6 +25,8 @@
     mkdir: path => call('fs_mkdir', { path }),
     rm: path => call('fs_rm', { path }),
     realpath: path => call('fs_realpath', { path }),
+    // files in a folder, a few levels down: [{ path, name, size, modified }]
+    list: (path, { depth = 2, exts = [] } = {}) => call('fs_list', { path, depth, exts }),
   };
   const ua = navigator.userAgent;
   const desktop = {

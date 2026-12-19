@@ -57,6 +57,8 @@
     { k: 'receipt', name: 'Receipt or invoice', w: [[/\binvoice\b|\breceipt\b/i, 3], [/subtotal|sub-total/i, 2], [/\bGST\b|\bHST\b|\bPST\b|\bVAT\b|sales tax/i, 1], [/\btotal\b/i, 1], [/thank you for your (purchase|order)|order (number|#)/i, 1]] },
     { k: 'insurance', name: 'Insurance', w: [[/insurance/i, 2], [/policy (number|no)|policy holder|policyholder/i, 3], [/premium|coverage|insured|deductible/i, 1]] },
     { k: 'job', name: 'Employment letter', w: [[/employment (letter|verification|confirmation)|offer of employment|letter of employment/i, 4], [/to whom it may concern/i, 1], [/position|job title/i, 1], [/salary|annual compensation|hourly rate/i, 1], [/employed (with|by|at)|has been (employed|working)/i, 2]] },
+    { k: 'credit', name: 'Credit report', w: [[/credit report|credit file|consumer (disclosure|report)|credit score/i, 4], [/equifax|transunion|experian/i, 3], [/inquir(y|ies)|tradelines?|account history/i, 1]] },
+    { k: 'reference', name: 'Reference letter', w: [[/letter of reference|reference letter|character reference|landlord reference/i, 4], [/i (highly |would )?recommend|without hesitation|pleasure to recommend/i, 2], [/tenant|rented from|lived at/i, 1], [/to whom it may concern/i, 1]] },
     { k: 'medical', name: 'Medical', w: [[/patient/i, 2], [/diagnosis|prescription|\bRx\b|lab results?|test results?/i, 2], [/clinic|hospital|physician|\bDr\.\s/i, 1]] },
     { k: 'school', name: 'School record', w: [[/transcript|report card|diploma|certificate of (completion|enrolment|enrollment)/i, 3], [/school|college|university/i, 1], [/grade|GPA|credits?/i, 1]] },
   ];
