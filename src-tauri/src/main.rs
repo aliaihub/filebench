@@ -1,0 +1,438 @@
+// Filebench as a standalone desktop app.
+//
+// The window shows the same pages as the Claude app (built into ../dist by scripts/build-web.mjs).
+// This file gives those pages what the Claude app used to: reading and saving files, the home folder,
+// "show in folder", and the drag ring. The only thing that goes online is the update check (see PRIVACY.md).
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::fs;
+use std::io::ErrorKind;
+use std::path::PathBuf;
+use std::process::Command;
+use std::time::Duration;
+
+use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::{AppHandle, Manager};
+
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+#[cfg(windows)]
+const NO_WINDOW: u32 = 0x0800_0000;
+#[cfg(windows)]
+const DETACHED: u32 = 0x0000_0008 | 0x0000_0200; // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+
+fn home() -> PathBuf {
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+        .unwrap_or_default()
+}
+
+/// The pages use "~/Downloads/..." for paths in the home folder.
+fn expand(p: &str) -> PathBuf {
+    if p == "~" {
+        return home();
+    }
+    match p.strip_prefix("~/").or_else(|| p.strip_prefix("~\\")) {
+        Some(rest) => home().join(rest),
+        None => PathBuf::from(p),
+    }
+}
+
+/// Errors read "ENOENT: ...", the way the pages expect them.
+pub(crate) fn err(e: std::io::Error) -> String {
+    let code = match e.kind() {
+        ErrorKind::NotFound => "ENOENT",
+        ErrorKind::PermissionDenied => "EACCES",
+        ErrorKind::AlreadyExists => "EEXIST",
+        ErrorKind::InvalidInput => "EINVAL",
+        _ => "EIO",
+    };
+    format!("{code}: {e}")
+}
+
+pub(crate) fn plain(p: PathBuf) -> String {
+    let s = p.to_string_lossy().into_owned();
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) => rest.to_string(),
+        None => s,
+    }
+}
+
+/// Where the drag ring and its files live.
+pub(crate) fn ring_home() -> PathBuf {
+    home().join(".filebench")
+}
+
+pub(crate) fn quiet(cmd: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    cmd.creation_flags(NO_WINDOW);
+    cmd
+}
+
+// ---------- files ----------
+
+#[tauri::command]
+fn home_dir() -> String {
+    plain(home())
+}
+
+#[tauri::command]
+fn fs_exists(path: String) -> bool {
+    expand(&path).exists()
+}
+
+#[tauri::command]
+fn fs_read(path: String) -> Result<Response, String> {
+    fs::read(expand(&path)).map(Response::new).map_err(err)
+}
+
+#[tauri::command]
+fn fs_read_text(path: String) -> Result<String, String> {
+    fs::read_to_string(expand(&path)).map_err(err)
+}
+
+#[tauri::command]
+fn fs_write_text(path: String, text: String) -> Result<(), String> {
+    fs::write(expand(&path), text).map_err(err)
+}
+
+/// The file's bytes arrive as the raw request body; its path comes in the x-path header.
+#[tauri::command]
+fn fs_write(request: Request<'_>) -> Result<(), String> {
+    let InvokeBody::Raw(data) = request.body() else {
+        return Err("EINVAL: expected the file's bytes".into());
+    };
+    let path = request
+        .headers()
+        .get("x-path")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("EINVAL: missing the file path")?;
+    let path = percent_encoding::percent_decode_str(path)
+        .decode_utf8()
+        .map_err(|e| format!("EINVAL: {e}"))?;
+    fs::write(expand(&path), data).map_err(err)
+}
+
+#[tauri::command]
+fn fs_mkdir(path: String) -> Result<(), String> {
+    fs::create_dir_all(expand(&path)).map_err(err)
+}
+
+#[tauri::command]
+fn fs_rm(path: String) -> Result<(), String> {
+    let p = expand(&path);
+    if p.is_dir() { fs::remove_dir_all(p) } else { fs::remove_file(p) }.map_err(err)
+}
+
+#[tauri::command]
+fn fs_realpath(path: String) -> Result<String, String> {
+    fs::canonicalize(expand(&path)).map(plain).map_err(err)
+}
+
+#[tauri::command]
+fn show_in_folder(path: String) -> Result<(), String> {
+    let p = expand(&path);
+    #[cfg(windows)]
+    let r = Command::new("explorer.exe").raw_arg(format!("/select,\"{}\"", p.display())).spawn();
+    #[cfg(target_os = "macos")]
+    let r = Command::new("open").arg("-R").arg(&p).spawn();
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let r = Command::new("xdg-open").arg(p.parent().unwrap_or(&p)).spawn();
+    r.map(|_| ()).map_err(err)
+}
+
+// ---------- the drag ring ----------
+
+/// Copy the ring that ships with the app into ~/.filebench and start it. It adds itself to startup,
+/// and keeps running when the app is closed.
+#[tauri::command]
+fn ring_install(app: AppHandle) -> Result<(), String> {
+    let src = app
+        .path()
+        .resolve("resources/FilebenchRing.exe", tauri::path::BaseDirectory::Resource)
+        .map_err(|e| format!("ENOENT: {e}"))?;
+    let dir = ring_home();
+    fs::create_dir_all(&dir).map_err(err)?;
+    let exe = dir.join("FilebenchRing.exe");
+    if exe.exists() {
+        let _ = quiet(Command::new(&exe).arg("--quit")).status();
+        std::thread::sleep(Duration::from_millis(400));
+        let _ = quiet(Command::new("taskkill").args(["/f", "/im", "FilebenchRing.exe"])).status();
+    }
+    // the old copy can take a moment to let go of its file
+    let mut last = None;
+    for _ in 0..10 {
+        match fs::copy(&src, &exe) {
+            Ok(_) => {
+                last = None;
+                break;
+            }
+            Err(e) => {
+                last = Some(e);
+                std::thread::sleep(Duration::from_millis(300));
+            }
+        }
+    }
+    if let Some(e) = last {
+        return Err(err(e));
+    }
+    let mut cmd = Command::new(&exe);
+    #[cfg(windows)]
+    cmd.creation_flags(DETACHED);
+    cmd.spawn().map(|_| ()).map_err(err)
+}
+
+/// Stop the ring and take it out of startup.
+#[tauri::command]
+fn ring_uninstall() -> Result<(), String> {
+    let exe = ring_home().join("FilebenchRing.exe");
+    if exe.exists() {
+        quiet(Command::new(exe).arg("--uninstall")).status().map_err(err)?;
+    }
+    Ok(())
+}
+
+// ---------- reading text in pictures (on this computer) ----------
+
+mod ocr;
+
+/// The picture's bytes arrive as the raw request body; an optional language tag comes in x-lang.
+#[tauri::command]
+async fn ocr_read(request: Request<'_>) -> Result<ocr::Reading, String> {
+    let InvokeBody::Raw(data) = request.body() else {
+        return Err("EINVAL: expected the picture's bytes".into());
+    };
+    let data = data.clone();
+    let lang = request.headers().get("x-lang").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    tauri::async_runtime::spawn_blocking(move || ocr::read(&data, &lang))
+        .await
+        .map_err(|e| format!("EIO: {e}"))?
+}
+
+#[tauri::command]
+async fn ocr_languages() -> Result<Vec<ocr::Lang>, String> {
+    tauri::async_runtime::spawn_blocking(ocr::languages).await.map_err(|e| format!("EIO: {e}"))?
+}
+
+// ---------- the AI server ----------
+
+mod ai;
+mod bridge;
+mod mcp;
+
+/// Where Claude desktop keeps its settings: the usual place, and the one the Microsoft Store copy uses.
+fn claude_configs() -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    if let Some(roaming) = std::env::var_os("APPDATA") {
+        let dir = PathBuf::from(roaming).join("Claude");
+        if dir.is_dir() {
+            found.push(dir.join("claude_desktop_config.json"));
+        }
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        if let Ok(rd) = fs::read_dir(PathBuf::from(local).join("Packages")) {
+            for e in rd.flatten() {
+                if e.file_name().to_string_lossy().starts_with("Claude_") {
+                    let dir = e.path().join("LocalCache").join("Roaming").join("Claude");
+                    if dir.is_dir() {
+                        found.push(dir.join("claude_desktop_config.json"));
+                    }
+                }
+            }
+        }
+    }
+    found
+}
+
+/// Add Filebench to one Claude settings file, keeping everything else in it. A copy of the old file is
+/// kept next to it.
+fn add_to_config(path: &std::path::Path, exe: &str) -> Result<(), String> {
+    use serde_json::{json, Value};
+    let mut cfg: Value = match fs::read_to_string(path) {
+        Ok(s) if !s.trim().is_empty() => {
+            serde_json::from_str(&s).map_err(|_| format!("{} isn't valid JSON, so it was left alone.", path.display()))?
+        }
+        _ => json!({}),
+    };
+    if !cfg.is_object() {
+        return Err(format!("{} isn't a settings object, so it was left alone.", path.display()));
+    }
+    if path.exists() {
+        let _ = fs::copy(path, path.with_extension("json.before-filebench"));
+    }
+    if !cfg["mcpServers"].is_object() {
+        cfg["mcpServers"] = json!({});
+    }
+    cfg["mcpServers"]["filebench"] = json!({ "command": exe, "args": ["--mcp"] });
+    fs::write(path, serde_json::to_string_pretty(&cfg).unwrap()).map_err(err)
+}
+
+/// What the setup screen needs: this program's path, and whether Claude desktop is installed.
+#[tauri::command]
+fn mcp_setup() -> serde_json::Value {
+    let exe = std::env::current_exe().map(plain).unwrap_or_default();
+    let configs = claude_configs();
+    let added = configs.iter().any(|p| {
+        fs::read_to_string(p).ok().and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok()).map_or(false, |v| v["mcpServers"]["filebench"].is_object())
+    });
+    serde_json::json!({ "exe": exe, "claude": !configs.is_empty(), "added": added })
+}
+
+/// Add Filebench to Claude desktop's settings.
+#[tauri::command]
+fn mcp_add_claude() -> Result<usize, String> {
+    let exe = std::env::current_exe().map(plain).map_err(err)?;
+    let configs = claude_configs();
+    if configs.is_empty() {
+        return Err("Couldn't find Claude desktop on this computer.".into());
+    }
+    for p in &configs {
+        add_to_config(p, &exe)?;
+    }
+    Ok(configs.len())
+}
+
+// ---------- updates ----------
+// The one thing the app does online by itself: ask GitHub whether a newer version exists. The answer is
+// signed, and the app refuses an update whose signature doesn't match the key built into it.
+
+/// The newer version's number, or nothing when this is the latest.
+#[tauri::command]
+async fn update_check(app: AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    // an empty file named no-updates in ~/.filebench turns the check off
+    if ring_home().join("no-updates").exists() {
+        return Ok(None);
+    }
+    let update = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    Ok(update.map(|u| u.version))
+}
+
+/// Download the newer version, install it and restart.
+#[tauri::command]
+async fn update_install(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let Some(update) = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())? else {
+        return Ok(());
+    };
+    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+    app.restart();
+}
+
+fn bring_to_front(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        // Windows won't always hand focus to a window that's already open; staying on top for a moment does it
+        let _ = w.set_always_on_top(true);
+        let _ = w.set_focus();
+        let _ = w.set_always_on_top(false);
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    // started by an AI app: be the AI server, with no window
+    if args.iter().any(|a| a == "--mcp") {
+        mcp::run();
+        return;
+    }
+    // started by the AI server: run the tools, but keep the window hidden until someone opens it
+    let background = args.iter().any(|a| a == "--background");
+
+    tauri::Builder::default()
+        // a second start (from the ring, the Start menu or a shortcut) brings back the open window,
+        // which then picks up whatever was dropped on the ring
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !args.iter().any(|a| a == "--background") {
+                bring_to_front(app)
+            }
+        }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(move |app| {
+            bridge::start(app.handle());
+            ai::init(app.handle());
+            if background {
+                bridge::close_when_idle(app.handle(), Duration::from_secs(15 * 60));
+            } else if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+            }
+            // the ring reads this to know which program to open when a file is dropped on it
+            let dir = ring_home();
+            let _ = fs::create_dir_all(&dir);
+            if let Ok(exe) = std::env::current_exe() {
+                let _ = fs::write(dir.join("app.txt"), plain(exe));
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            home_dir,
+            fs_exists,
+            fs_read,
+            fs_read_text,
+            fs_write,
+            fs_write_text,
+            fs_mkdir,
+            fs_rm,
+            fs_realpath,
+            show_in_folder,
+            ring_install,
+            ring_uninstall,
+            update_check,
+            update_install,
+            ocr_read,
+            ocr_languages,
+            bridge::bridge_ready,
+            bridge::bridge_reply,
+            mcp_setup,
+            mcp_add_claude,
+            ai::ai_status,
+            ai::ai_download,
+            ai::ai_cancel,
+            ai::ai_remove,
+            ai::ai_start,
+            ai::ai_stop,
+            ai::ai_chat,
+        ])
+        .build(tauri::generate_context!())
+        .expect("Filebench couldn't start")
+        .run(|app, event| {
+            // stop the AI engine with the app (the job object also does, if the app crashes)
+            if let tauri::RunEvent::Exit = event {
+                ai::stop_all(app);
+            }
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::add_to_config;
+
+    #[test]
+    fn adds_filebench_and_keeps_the_rest() {
+        let dir = std::env::temp_dir().join(format!("fb-cfg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("claude_desktop_config.json");
+        std::fs::write(&p, r#"{"mcpServers":{"other":{"command":"x"}},"preferences":{"a":1}}"#).unwrap();
+        add_to_config(&p, r"C:\Apps\filebench.exe").unwrap();
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        assert_eq!(v["mcpServers"]["other"]["command"], "x");
+        assert_eq!(v["preferences"]["a"], 1);
+        assert_eq!(v["mcpServers"]["filebench"]["command"], r"C:\Apps\filebench.exe");
+        assert_eq!(v["mcpServers"]["filebench"]["args"][0], "--mcp");
+        assert!(dir.join("claude_desktop_config.json.before-filebench").exists());
+
+        // a file that isn't valid JSON is left exactly as it was
+        std::fs::write(&p, "{ not json").unwrap();
+        assert!(add_to_config(&p, "x").is_err());
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "{ not json");
+
+        // no file yet: one is made
+        let q = dir.join("new.json");
+        add_to_config(&q, "y").unwrap();
+        assert!(std::fs::read_to_string(&q).unwrap().contains("--mcp"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
