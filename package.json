@@ -6,7 +6,8 @@
   "scripts": {
     "web": "node scripts/build-web.mjs",
     "dev": "tauri dev",
-    "build": "tauri build"
+    "build": "tauri build",
+    "tauri": "tauri"
   },
   "devDependencies": {
     "@fontsource/inter": "^5.1.0",
