@@ -12,3 +12,15 @@ Filebench bundles these libraries in `lib/` so it works offline. Each is used un
 | `lib/qrcode.js` | qrcode-generator | MIT | https://github.com/kazuhikoarase/qrcode-generator |
 
 The MPL-2.0 and LGPL-3.0 files are shipped as separate, unmodified files, so you can swap in your own build of either library by replacing its file. Their full license texts are at the source links above.
+
+## The Windows app
+
+The Windows app also includes:
+
+| What | License | Source |
+| --- | --- | --- |
+| Inter and Inter Tight fonts (`dist/fonts/`, from @fontsource) | SIL Open Font License 1.1 | https://github.com/rsms/inter |
+| Tauri and its plugins (the app's window and backend) | MIT or Apache-2.0 | https://github.com/tauri-apps/tauri |
+| Rust crates used by the backend | MIT or Apache-2.0 (see `src-tauri/Cargo.lock`) | https://crates.io |
+
+The window itself is Microsoft Edge WebView2, which comes with Windows.

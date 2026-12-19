@@ -1,0 +1,40 @@
+# Builds the Windows installer and publishes a GitHub release when a version tag is pushed (for example v0.1.0).
+# The release includes latest.json, which installed copies of Filebench read to offer the update.
+#
+# Needs one repository secret: TAURI_SIGNING_PRIVATE_KEY, the contents of the private key made with
+#   npx tauri signer generate -w ~/.tauri/filebench-updater.key
+# Its public half is in src-tauri/tauri.conf.json. Without the matching key, installed copies refuse the update.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Filebench ${{ github.ref_name }}
+          releaseBody: See the assets below to download Filebench for Windows.
+          releaseDraft: true
+          includeUpdaterJson: true

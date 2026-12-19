@@ -2,17 +2,43 @@
 
 Thanks for helping. Bug reports, tool ideas and pull requests are all welcome.
 
-## Running it
+## Running it in a browser
 
-There's no build step and no dependencies to install. Serve the folder and open it in a browser:
+The tools need no build step and no dependencies. Serve the folder and open it in a browser:
 
 ```
 python -m http.server 8000
 ```
 
-Then go to http://localhost:8000. You get the browser version: every tool works. The desktop-only parts (the drag ring and saving straight to `Downloads\Filebench`) need the Claude desktop app.
+Then go to http://localhost:8000. You get the browser version: every tool works. The desktop-only parts (the drag ring and saving straight to `Downloads\Filebench`) need the Windows app or the Claude desktop app.
 
-To try the drag ring program on its own on Windows, build it with the C# compiler that comes with Windows:
+## Running the Windows app
+
+The Windows app wraps the same pages in a [Tauri](https://tauri.app) window. You need [Node.js](https://nodejs.org) and [Rust](https://rustup.rs) (with the MSVC build tools that rustup offers to install).
+
+```
+npm install
+npm run dev        # build the pages and the ring, then open the app
+npm run build      # make the installer in src-tauri\target\release\bundle\nsis
+```
+
+Both commands first run `scripts/build-web.mjs`. It copies the pages into `dist/` with the fonts bundled, adds `app/desktop.js`, and builds the drag ring into `src-tauri/resources/`.
+
+`npm run build` signs the update files, so it needs the update key in an environment variable:
+
+```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content "$HOME\.tauri\filebench-updater.key" -Raw
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""
+npm run build
+```
+
+Only the maintainer has that key. To build without it, set `"createUpdaterArtifacts": false` in `src-tauri/tauri.conf.json` and don't commit that change.
+
+**Releasing.** Raise the version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`, then push a tag such as `v0.2.0`. The Release workflow builds the installer and opens a draft release with `latest.json`. Publishing the release is what makes installed copies offer the update. The workflow needs the repository secret `TAURI_SIGNING_PRIVATE_KEY`.
+
+## The drag ring on its own
+
+To try the ring program on its own on Windows, build it with the C# compiler that comes with Windows:
 
 ```
 %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /optimize /out:FilebenchRing.exe /r:Microsoft.CSharp.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll ring.cs
@@ -23,10 +49,11 @@ FilebenchRing.exe --render ring.png "C:\some\file.mp4"
 
 ## Making a change
 
-- Keep it dependency-free: plain HTML, CSS and JavaScript, served as is. New libraries go in `lib/` with an entry in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- Files never leave the user's computer. Don't add uploads, analytics or remote calls.
+- Keep the pages dependency-free: plain HTML, CSS and JavaScript, served as is. New libraries go in `lib/` with an entry in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Files never leave the user's computer. Don't add uploads, analytics or remote calls. Anything new that goes online must be added to [PRIVACY.md](PRIVACY.md) first.
 - A new tool goes in the `t-*.js` file for its kind. Give it a plain name that says what it does ("Compress video", not "Video optimizer").
-- If you change `ring.cs`, raise `RING_VERSION` in `main.js` so installed rings rebuild themselves.
+- If you change `ring.cs`, raise `RING_VERSION` in `main.js` so installed rings update themselves.
 - Treat anything from inside a file (ZIP entry names, PDF text, metadata) as untrusted.
+- A desktop feature the pages need goes in both places: `app/desktop.js` plus a command in `src-tauri/src/main.rs` for the Windows app, and the existing Claude path in `main.js`.
 
-Before opening a pull request, run `node --check` on the JavaScript files you changed. Try the tool you touched in a browser with a real file, and say in the PR what you tested.
+Before opening a pull request, run `node --check` on the JavaScript files you changed, and `cargo check` in `src-tauri` if you changed Rust. Try the tool you touched with a real file, and say in the PR what you tested.

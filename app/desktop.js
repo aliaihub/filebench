@@ -1,0 +1,61 @@
+// Filebench as a standalone app.
+//
+// The pages were written for the Claude desktop app, which gives them file access through
+// window.claude.use('desktop'). Here the app's own backend (src-tauri/src/main.rs) gives the same features,
+// so the tools run unchanged in both. The app is installed by the person, so file access is simply granted:
+// there are no permission prompts.
+(() => {
+  const T = window.__TAURI__;
+  if (!T || window.claude) return;
+  const invoke = T.core.invoke;
+  // errors arrive as "ENOENT: message", like the Claude app's, so the pages' messages read the same
+  const call = (cmd, args, opts) => invoke(cmd, args, opts).catch(e => {
+    const m = String(e?.message ?? e);
+    throw Object.assign(new Error(m), { code: m.split(':')[0] });
+  });
+  const isText = e => e === 'utf8' || e === 'utf-8' || e?.encoding === 'utf8' || e?.encoding === 'utf-8';
+
+  const fs = {
+    exists: path => call('fs_exists', { path }),
+    readFile: async (path, enc) => isText(enc) ? call('fs_read_text', { path }) : new Uint8Array(await call('fs_read', { path })),
+    // bytes travel as raw data, not JSON, so big files stay fast
+    writeFile: (path, data) => typeof data === 'string'
+      ? call('fs_write_text', { path, text: data })
+      : call('fs_write', data instanceof Uint8Array ? data : new Uint8Array(data), { headers: { 'x-path': encodeURIComponent(path) } }),
+    mkdir: path => call('fs_mkdir', { path }),
+    rm: path => call('fs_rm', { path }),
+    realpath: path => call('fs_realpath', { path }),
+  };
+  const ua = navigator.userAgent;
+  const desktop = {
+    standalone: true,
+    fs,
+    os: {
+      homedir: () => call('home_dir'),
+      platform: async () => ua.includes('Windows') ? 'win32' : ua.includes('Mac') ? 'darwin' : 'linux',
+    },
+    permissions: {
+      state: async () => 'granted',
+      request: async names => Object.fromEntries((names || ['full-access']).map(n => [n, 'granted'])),
+    },
+    shell: { showItemInFolder: path => call('show_in_folder', { path }) },
+    // the window is an ordinary app window; these exist so the pages' checks pass
+    window: { getOptions: async () => ({ applied: {} }), setOptions: async () => { } },
+    app: { dock: { setIcon: async () => { } } },
+    // the drag ring ships inside the app, already built
+    ring: {
+      install: () => call('ring_install'),
+      uninstall: () => call('ring_uninstall'),
+    },
+  };
+  window.claude = { use: async cap => cap === 'desktop' ? desktop : null };
+
+  // Updates: a little after opening, ask GitHub whether a newer Filebench exists, and offer it. This is the
+  // only request the app makes by itself. An empty file named no-updates in ~/.filebench stops it (see PRIVACY.md).
+  addEventListener('load', () => setTimeout(async () => {
+    try {
+      const v = await call('update_check');
+      if (v && window.FB) FB.toast('Filebench ' + v + ' is ready.', { label: 'Restart to update', fn: () => call('update_install').catch(e => FB.toast('Couldn’t update: ' + e.message)) });
+    } catch { /* offline, or no release yet: try again next time */ }
+  }, 8000));
+})();

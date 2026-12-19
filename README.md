@@ -2,9 +2,14 @@
 
 A desktop app with 79 file tools that run on your own computer. Compress, convert, trim and crop video and audio. Merge, sign and protect PDFs. Shrink, resize and clean up photos. Plus text and developer utilities. Nothing is uploaded.
 
-Filebench is a Claude artifact. Install it from the Claude desktop app and it gets its own window. Opened anywhere else, it shows an install page, with a link to use it in the browser for now.
+There are two ways to run it:
 
-**Private by design.** Every tool runs in the app itself, on your computer. Files aren't uploaded anywhere, there's no Filebench account, and there are no analytics. (If a bundled library fails to load, the app fetches a copy of that library from a CDN, but your files stay put.)
+- **The Windows app.** Download the installer from [Releases](https://github.com/aliaihub/filebench/releases). It's about 3 MB, installs for your user only (no admin rights needed), includes the drag ring, and asks for no permissions.
+- **Inside the Claude desktop app.** Filebench is also a Claude artifact. Installed from the Claude desktop app, it gets its own window. Opened anywhere else, it shows an install page, with a link to use it in the browser.
+
+Both run the same tools from the same code.
+
+**Private by design.** Every tool runs on your computer. Files aren't uploaded anywhere, there's no Filebench account, and there are no analytics. The Windows app goes online for one thing only: checking for updates. [PRIVACY.md](PRIVACY.md) lists exactly what goes online in each version.
 
 ## Using it
 
@@ -22,22 +27,21 @@ Start dragging any file on your desktop or in File Explorer. The best tools for 
 
 The ring is a small program of its own ([`ring.cs`](ring.cs)). It starts with Windows and works whether or not Filebench is open.
 
-**Turning it on.** Click **Turn it on** on the home screen, or **Drag ring** at the top. Claude asks once for *full access*. Filebench then:
+**Turning it on.** Click **Turn it on** on the home screen, or **Drag ring** at the top.
 
-1. writes `ring.cs` to `%USERPROFILE%\.filebench`;
-2. builds it with the C# compiler that comes with Windows (`csc.exe` from .NET Framework 4), so nothing is downloaded;
-3. starts it.
+- **In the Windows app**, the ring ships inside the app, already built. Filebench copies it to `%USERPROFILE%\.filebench` and starts it.
+- **In the Claude app**, Claude asks once for *full access*. Filebench then writes `ring.cs` to `%USERPROFILE%\.filebench`, builds it with the C# compiler that comes with Windows (`csc.exe` from .NET Framework 4), so nothing is downloaded, and starts it.
 
 The ring adds itself to *Start with Windows* (a `Filebench ring` value under `HKCU\…\Run`). Its tray icon can pause it, stop it starting with Windows, or quit it.
 
 **How the handoff works.** The ring only reads which files Explorer has selected. It never changes, moves or uploads them. When you drop a file on a tool, the ring:
 
 1. writes the file paths and the tool to `.filebench\inbox.json`;
-2. opens Filebench from its Start menu shortcut.
+2. opens Filebench: the Windows app, whose location it reads from `.filebench\app.txt`, or else the Claude app from its Start menu shortcut.
 
-Filebench then reads the file and opens the tool. Filebench writes `.filebench\tools.json`, which tells the ring which tools to show for each kind of file.
+Filebench then reads the file and opens the tool. If Filebench is already open, the same window comes to the front. Filebench writes `.filebench\tools.json`, which tells the ring which tools to show for each kind of file.
 
-**After an update.** The ring keeps running. Claude asks for full access again whenever a new version of Filebench loads. Until then the home screen shows one **Allow** button, which Filebench needs before it can open files dropped on the ring.
+**After an update.** The ring keeps running, and Filebench replaces it quietly when a new version changes it. In the Claude app, Claude asks for full access again whenever a new version of Filebench loads. Until then the home screen shows one **Allow** button, which Filebench needs before it can open files dropped on the ring.
 
 To remove it, click **Drag ring** → **Turn it off**, or run `%USERPROFILE%\.filebench\FilebenchRing.exe --uninstall`, then delete the folder.
 
@@ -49,12 +53,16 @@ To remove it, click **Drag ring** → **Turn it off**, or run `%USERPROFILE%\.fi
 | `core.js` | Shared helpers: library loading, saving, toasts, crop maths |
 | `t-media.js`, `t-image.js`, `t-pdf.js`, `t-text.js` | The tools, grouped by kind |
 | `main.js` | Home, tasks, recipes, the tool page, trim and crop editors, results, desktop app, drag ring setup |
-| `ring.cs` | The desktop drag ring for Windows, built on your computer by Filebench |
+| `ring.cs` | The desktop drag ring for Windows |
 | `style.css` | All styles |
 | `docs/` | Pictures for this README |
-| `lib/` | Bundled libraries, so the app works offline. Each falls back to a CDN copy if the bundled one fails to load. |
+| `lib/` | Bundled libraries, so the app works offline. In the browser and Claude versions, each falls back to a CDN copy if the bundled one fails to load. |
+| `app/desktop.js` | Windows app only: gives the pages file access through the app's backend, the way the Claude app does |
+| `src-tauri/` | Windows app only: the app's backend (Rust, [Tauri](https://tauri.app)), its settings and icons |
+| `scripts/build-web.mjs` | Windows app only: copies the pages into `dist/` with bundled fonts, and builds the ring |
+| `PRIVACY.md` | Everything Filebench sends online |
 
-No build step: these files are served as they are.
+The browser and Claude versions have no build step: these files are served as they are. The Windows app wraps the same files; see [CONTRIBUTING.md](CONTRIBUTING.md) to build it.
 
 ### Bundled libraries
 
@@ -63,6 +71,8 @@ No build step: these files are served as they are.
 ## Running it locally
 
 Serve the folder over HTTP, for example `python -m http.server`, and open it in a browser. You get the browser version: everything except the desktop drag ring and saving straight to Downloads.
+
+To run the Windows app from source, install Node.js and Rust, then run `npm install` and `npm run dev`.
 
 ## Contributing
 

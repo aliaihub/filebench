@@ -590,7 +590,7 @@
   const itemOf = n => { const i = n.lastIndexOf('.'), e = i > 0 ? n.slice(i + 1).toLowerCase() : ''; return { name: n, type: MIME[e] || (e ? 'application/octet-stream' : '') }; };
   const flag = { get: k => { try { return localStorage.getItem('fb.' + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('fb.' + k) : localStorage.setItem('fb.' + k, v); } catch { } } };
   const nop = () => { };
-  const RING_VERSION = '2';   // raise when ring.cs changes, so installed rings rebuild themselves
+  const RING_VERSION = '3';   // raise when ring.cs changes, so installed rings rebuild themselves
   const ring = {
     on: () => flag.get('ring') === 'on',
     dir: null,
@@ -626,16 +626,23 @@
         say('Setting up…');
         const dir = await this.home(), exe = dir + '\\FilebenchRing.exe', fs = d.fs, sh = d.childProcess;
         await fs.mkdir(dir, { recursive: true });
-        const src = await fetch('ring.cs', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('couldn’t load ring.cs'); return r.text(); });
-        await fs.writeFile(dir + '\\ring.cs', src, 'utf8');
         await this.writeTools();
-        if (await fs.exists(exe)) { await sh.exec(`"${exe}" --quit`).catch(nop); await new Promise(r => setTimeout(r, 400)); await sh.exec('taskkill /f /im FilebenchRing.exe').catch(nop); }
-        say('Building…');
-        const refs = ['Microsoft.CSharp.dll', 'System.Web.Extensions.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll', 'System.Core.dll'].map(r => '/r:' + r).join(' ');
-        const r = await sh.exec(`"%WINDIR%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe" /nologo /target:winexe /optimize /out:"${exe}" ${refs} "${dir}\\ring.cs"`, { timeout: 60000 });
-        if (r.code !== 0 || !(await fs.exists(exe))) throw new Error((r.stdout + r.stderr).split('\n').find(l => /error/i.test(l)) || 'the build failed');
-        // Explorer starts it, so it runs as an ordinary program that can add itself to startup
-        await sh.exec(`explorer.exe "${exe}"`).catch(nop);
+        if (d.ring) {
+          // the standalone app ships the ring already built: it copies it into place and starts it
+          say('Starting…');
+          await d.ring.install();
+        } else {
+          // the Claude app builds it here, with the C# compiler that comes with Windows
+          const src = await fetch('ring.cs', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('couldn’t load ring.cs'); return r.text(); });
+          await fs.writeFile(dir + '\\ring.cs', src, 'utf8');
+          if (await fs.exists(exe)) { await sh.exec(`"${exe}" --quit`).catch(nop); await new Promise(r => setTimeout(r, 400)); await sh.exec('taskkill /f /im FilebenchRing.exe').catch(nop); }
+          say('Building…');
+          const refs = ['Microsoft.CSharp.dll', 'System.Web.Extensions.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll', 'System.Core.dll'].map(r => '/r:' + r).join(' ');
+          const r = await sh.exec(`"%WINDIR%\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe" /nologo /target:winexe /optimize /out:"${exe}" ${refs} "${dir}\\ring.cs"`, { timeout: 60000 });
+          if (r.code !== 0 || !(await fs.exists(exe))) throw new Error((r.stdout + r.stderr).split('\n').find(l => /error/i.test(l)) || 'the build failed');
+          // Explorer starts it, so it runs as an ordinary program that can add itself to startup
+          await sh.exec(`explorer.exe "${exe}"`).catch(nop);
+        }
         await fs.writeFile(dir + '\\version', RING_VERSION, 'utf8');
         flag.set('ring', 'on'); flag.set('setup', null);
         if (loud) F.toast('The drag ring is on. Start dragging any file on your desktop or in File Explorer.');
@@ -648,7 +655,10 @@
       if (v.trim() !== RING_VERSION) await this.build();
     },
     async remove() {
-      try { const dir = await this.home(); await desk.d.childProcess.exec(`"${dir}\\FilebenchRing.exe" --uninstall`); } catch { }
+      try {
+        if (desk.d.ring) await desk.d.ring.uninstall();
+        else { const dir = await this.home(); await desk.d.childProcess.exec(`"${dir}\\FilebenchRing.exe" --uninstall`); }
+      } catch { }
       flag.set('ring', null); F.toast('The drag ring is off and won’t start with Windows.'); if ($('#setup')) setupCard();
     },
     // a file dropped on the ring: open it in the tool it was dropped on

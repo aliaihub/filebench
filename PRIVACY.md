@@ -1,0 +1,36 @@
+# What Filebench sends online
+
+Filebench works on your own computer. Your files, and anything taken from them, never leave it.
+
+This page lists every time Filebench connects to the internet. If something isn't on this list, Filebench doesn't do it.
+
+## The Windows app
+
+| When | Where to | What is sent | Can you turn it off? |
+| --- | --- | --- | --- |
+| A few seconds after the app opens | GitHub (`github.com/aliaihub/filebench/releases`) | A request for the latest version number. GitHub sees your IP address and the request, as with any download. No file, file name or usage data is sent. | Yes. Updates are only offered, never installed without your click. |
+| When you click **Restart to update** | GitHub | A download of the new installer. The app checks its signature before installing it. | Don't click it. |
+
+That's all. In particular:
+
+- **No account, no analytics, no tracking, no crash reports.**
+- **Fonts and helper libraries ship inside the app.** The app's security settings block it from loading anything from the web, so a page can't quietly fetch something either.
+- **The drag ring never goes online.** It only reads which files you've selected and writes a small note (`%USERPROFILE%\.filebench\inbox.json`) for the app.
+
+To stop the update check, create an empty file named `no-updates` in `%USERPROFILE%\.filebench`, for example by running this in PowerShell:
+
+```powershell
+New-Item "$env:USERPROFILE\.filebench\no-updates" -ItemType File
+```
+
+A switch in the app is planned.
+
+## The Claude desktop app and the web version
+
+- The tools load their helper libraries from the `lib/` folder that ships with Filebench. If a build is missing that folder, they fall back to the same pinned versions on jsDelivr or cdnjs.
+- The page loads the Inter fonts from Google Fonts.
+- Files are processed in the page. Nothing is uploaded.
+
+## Changes
+
+When a future version adds anything to this list, such as downloading an on-device AI model the first time you use a feature, it will appear here first. The app will also ask you before downloading.

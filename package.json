@@ -1,0 +1,16 @@
+{
+  "name": "filebench",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Filebench as a standalone desktop app (Tauri).",
+  "scripts": {
+    "web": "node scripts/build-web.mjs",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "^5.1.0",
+    "@fontsource/inter-tight": "^5.1.0",
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}
