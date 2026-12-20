@@ -24,7 +24,7 @@ npm run build      # make the installer in src-tauri\target\release\bundle\nsis
 
 Both commands first run `scripts/build-web.mjs`. It copies the pages into `dist/` with the fonts bundled, adds `app/desktop.js`, and builds the drag ring into `src-tauri/resources/`.
 
-If a folder named `filebench-pro` sits next to this one (or `FILEBENCH_PRO` names one), the build also adds the extra tools in its `tools/` folder (`p-*.js` and `p-*.css`). Without it, the build is the open-source Filebench.
+If a folder named `filebench-pro` sits next to this one (or `FILEBENCH_PRO` names one), the build also adds the extra tools in its `tools/` folder (`p-*.js` and `p-*.css`): the Filebench Pro tools, which stay locked until a licence key is entered (`src-tauri/src/licence.rs`). Without it, the build is the open-source Filebench. Official releases fetch that folder with a read-only key (see `.github/workflows/release.yml`).
 
 `npm run build` signs the update files, so it needs the update key in an environment variable:
 

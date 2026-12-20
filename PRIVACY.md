@@ -21,6 +21,7 @@ That's all. In particular:
 - **Your details for forms stay on your computer.** *Fill a form for me* keeps them in `%USERPROFILE%\.filebench\profile.json`, a plain file only you and the programs you run can read. Delete it to remove them. They're never sent anywhere.
 - **AI models run on your computer.** The AI engine listens on `127.0.0.1` only, so no other computer can reach it, and it never goes online. What you ask it, and the documents it reads, stay on the computer.
 - **The AI server stays on your computer.** When an AI app starts `filebench.exe --mcp`, it reaches the Filebench app over a connection that only this computer can open (`127.0.0.1`), protected by a random key. Filebench sends nothing anywhere. The AI app you connected sees the file paths it passes, the paths of the results, and any text a tool returns, and does with them whatever that app does. Check its own privacy policy.
+- **Filebench Pro licence keys are checked on your computer.** The key carries a digital signature the app checks by itself, so entering one sends nothing anywhere. It's kept in `%USERPROFILE%\.filebench\licence.txt`; the tool's **Remove the key from this computer** link deletes it.
 - **The drag ring never goes online.** It only reads which files you've selected and writes a small note (`%USERPROFILE%\.filebench\inbox.json`) for the app.
 
 To stop the update check, create an empty file named `no-updates` in `%USERPROFILE%\.filebench`, for example by running this in PowerShell:

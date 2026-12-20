@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Filebench Pro:** some tools are now marked Pro. They show what they do and unlock with a licence key, checked on your computer with nothing sent online. The free tools stay free.
+- **Sort documents** also recognises credit reports, reference letters, gift letters and purchase agreements.
+
 ## 0.1.0 (first release)
 
 The first Windows app. Everything runs on your own computer; nothing you open is uploaded.

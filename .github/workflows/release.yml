@@ -1,9 +1,15 @@
 # Builds the Windows installer and publishes a GitHub release when a version tag is pushed (for example v0.1.0).
 # The release includes latest.json, which installed copies of Filebench read to offer the update.
 #
-# Needs one repository secret: TAURI_SIGNING_PRIVATE_KEY, the contents of the private key made with
-#   npx tauri signer generate -w ~/.tauri/filebench-updater.key
-# Its public half is in src-tauri/tauri.conf.json. Without the matching key, installed copies refuse the update.
+# Needs two repository secrets:
+#   TAURI_SIGNING_PRIVATE_KEY   the contents of the private key made with
+#                               npx tauri signer generate -w ~/.tauri/filebench-updater.key
+#                               Its public half is in src-tauri/tauri.conf.json. Without the matching key,
+#                               installed copies refuse the update.
+#   FILEBENCH_PRO_DEPLOY_KEY    a read-only deploy key for the private aliaihub/filebench-pro repository.
+#                               The Pro tools are added to the installer from there (see scripts/build-web.mjs)
+#                               and stay locked until a licence key is entered. Forks don't have it, so their
+#                               builds have the free tools only; an official release without it stops.
 name: Release
 
 on:
@@ -16,8 +22,24 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      HAS_PRO: ${{ secrets.FILEBENCH_PRO_DEPLOY_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Stop if the Pro tools can't be added
+        if: github.repository == 'aliaihub/filebench' && env.HAS_PRO != 'true'
+        shell: bash
+        run: |
+          echo "::error::The FILEBENCH_PRO_DEPLOY_KEY secret is missing, so this release would ship without Filebench Pro."
+          exit 1
+      - name: Get the Pro tools
+        if: env.HAS_PRO == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: aliaihub/filebench-pro
+          ssh-key: ${{ secrets.FILEBENCH_PRO_DEPLOY_KEY }}
+          path: pro
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -32,6 +54,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+          # scripts/build-web.mjs adds the Pro tools from this folder when it's there
+          FILEBENCH_PRO: ${{ github.workspace }}/pro
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Filebench ${{ github.ref_name }}

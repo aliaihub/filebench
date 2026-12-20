@@ -31,6 +31,7 @@ kbd{font:12px/1 Inter,sans-serif;border:1px solid var(--line);border-radius:4px;
 .side a.on{background:var(--ink);color:var(--bg)}
 .side a small{color:var(--mut);font-size:13px}
 .side a.on small{color:inherit;opacity:.7}
+.side a.on em.pro{color:inherit;border-color:currentColor}
 .side details>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;padding:8px 10px;border-radius:6px;font-weight:600}
 .side details>summary::-webkit-details-marker{display:none}
 .side details>summary:hover{background:var(--panel2)}
@@ -80,6 +81,7 @@ main{padding:28px clamp(16px,4vw,48px) 80px;max-width:1240px;width:100%}
 .star{width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:none;font-size:20px;color:var(--mut)}
 .star.on{color:var(--red);border-color:var(--red)}
 .lead{color:var(--mut);margin:0 0 22px;max-width:70ch}
+em.pro{display:inline-block;margin-left:.4em;padding:1px 6px;border:1px solid var(--red);border-radius:5px;color:var(--redink);font:700 11px/1.5 Inter,system-ui,sans-serif;font-style:normal;letter-spacing:.05em;text-transform:uppercase;vertical-align:middle}
 .work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
 .work.wide{grid-template-columns:minmax(0,1fr)}
 .box{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}

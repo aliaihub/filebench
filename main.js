@@ -1,6 +1,7 @@
 // Filebench UI: navigation, home, palette and the three tool runners (files, text, custom).
 {
   const F = FB, E = F.esc, $ = (s, r = document) => r.querySelector(s);
+  const pro = t => t.pro ? ' <em class="pro">Pro</em>' : '';   // Filebench Pro tools carry a label
   const CATS = [['video', 'Video', 'Compress, convert, cut and caption'], ['audio', 'Audio', 'Convert, trim, clean and level'], ['image', 'Images', 'Shrink, resize, redact and polish'], ['pdf', 'PDF', 'Merge, sign, protect and organize'], ['text', 'Text', 'Count, compare and tidy'], ['dev', 'Developer', 'Format, decode, hash and generate'], ['files', 'Files', 'Zip, rename and de-duplicate']];
   const tools = F.tools, byId = Object.fromEntries(tools.map(t => [t.id, t]));
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('fb.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('fb.' + k, JSON.stringify(v)); } catch { } } };
@@ -104,7 +105,7 @@
   // ---------- sidebar ----------
   function side() {
     const fav = store.get('fav', []).map(tool).filter(Boolean), rec = store.get('rec', []).map(tool).filter(Boolean);
-    const link = t => `<a href="#${t.id}" class="${view === t.id ? 'on' : ''}">${E(t.name)}</a>`;
+    const link = t => `<a href="#${t.id}" class="${view === t.id ? 'on' : ''}">${E(t.name)}${pro(t)}</a>`;
     let h = '';
     if (fav.length) h += '<h3>Favourites</h3>' + fav.map(link).join('');
     if (rec.length) h += '<h3>Recent</h3>' + rec.slice(0, 4).map(link).join('');
@@ -128,7 +129,7 @@
       <div id="sugg"></div>
       ${cont.length ? `<section class="cont"><h2>Pick up where you left off</h2><div class="chips">${cont.map(t => `<a href="#${t.id}">${fav.some(x => x.id === t.id) ? '★ ' : ''}${E(t.name)}</a>`).join('')}</div></section>` : ''}
       <section class="recs"><h2>${ico('recipe')}Recipes<small>Several tools in a row, in one go. Save your own from any result.</small></h2><div class="rgrid">${recipes().map(r => `<a href="#${r.id}" class="rc"><b>${E(r.name)}</b><span>${r.steps.map(s => E(byId[s.id].name)).join(' → ')}</span></a>`).join('')}</div></section>
-      ${CATS.map(([c, name, blurb]) => { const ts = tools.filter(t => t.cat === c); return `<section class="cat" id="cat-${c}"><h2>${ico(c)}${name}<small>${ts.length} tools · ${blurb}</small></h2><div class="grid">${ts.map(t => `<a href="#${t.id}"><b>${E(t.name)}</b><span>${E(t.d)}</span></a>`).join('')}</div></section>`; }).join('')}
+      ${CATS.map(([c, name, blurb]) => { const ts = tools.filter(t => t.cat === c); return `<section class="cat" id="cat-${c}"><h2>${ico(c)}${name}<small>${ts.length} tools · ${blurb}</small></h2><div class="grid">${ts.map(t => `<a href="#${t.id}"><b>${E(t.name)}${pro(t)}</b><span>${E(t.d)}</span></a>`).join('')}</div></section>`; }).join('')}
       <footer class="stats">${st.files ? `<b>${st.files.toLocaleString()}</b> files done · <b>${F.size(st.saved)}</b> saved · ` : ''}<b>0 bytes</b> uploaded. Everything runs on this computer.</footer>`;
     $('.tgrid').onclick = e => { const b = e.target.closest('[data-task]'); if (!b) return; const k = TASKS[b.dataset.task]; goTool(k.go, homeFiles.filter(f => accepts(tool(k.go), f)), { opts: k.o }); };
     const dz = $('#hdrop'); wireDrop(dz, files => showSuggest(files)); dropTo = showSuggest;
@@ -182,7 +183,7 @@
     view = t.id; document.title = t.name + ' · Filebench';
     const rec = store.get('rec', []).filter(x => x !== t.id); rec.unshift(t.id); store.set('rec', rec.slice(0, 8));
     const fav = store.get('fav', []).includes(t.id), cat = CATS.find(c => c[0] === t.cat) || ['recipe', 'Recipes'];
-    $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${cat[1]}</div><div class="th">${ico(t.cat)}<h1>${E(t.name)}</h1>${t.user ? '<button class="btn" id="rdel">Delete recipe</button>' : ''}<button class="star ${fav ? 'on' : ''}" id="star" aria-pressed="${fav}" aria-label="Favourite">★</button></div><p class="lead">${E(t.d)}</p>${webBar()}<div id="tool"></div>`;
+    $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${cat[1]}</div><div class="th">${ico(t.cat)}<h1>${E(t.name)}${pro(t)}</h1>${t.user ? '<button class="btn" id="rdel">Delete recipe</button>' : ''}<button class="star ${fav ? 'on' : ''}" id="star" aria-pressed="${fav}" aria-label="Favourite">★</button></div><p class="lead">${E(t.d)}</p>${webBar()}<div id="tool"></div>`;
     $('#rdel')?.addEventListener('click', () => { store.set('recipes', store.get('recipes', []).filter(r => r.id !== t.id)); F.toast('Recipe deleted.'); location.hash = ''; });
     $('#star').onclick = () => { let f = store.get('fav', []); f = f.includes(t.id) ? f.filter(x => x !== t.id) : [...f, t.id]; store.set('fav', f); $('#star').classList.toggle('on'); $('#star').setAttribute('aria-pressed', f.includes(t.id)); side(); };
     const el = $('#tool'); dropTo = null;

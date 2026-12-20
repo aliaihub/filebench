@@ -270,6 +270,7 @@ async fn ocr_languages() -> Result<Vec<ocr::Lang>, String> {
 
 mod ai;
 mod bridge;
+mod licence;
 mod mcp;
 
 /// Where Claude desktop keeps its settings: the usual place, and the one the Microsoft Store copy uses.
@@ -446,6 +447,9 @@ fn main() {
             ai::ai_start,
             ai::ai_stop,
             ai::ai_chat,
+            licence::licence_status,
+            licence::licence_activate,
+            licence::licence_remove,
         ])
         .build(tauri::generate_context!())
         .expect("Filebench couldn't start")
