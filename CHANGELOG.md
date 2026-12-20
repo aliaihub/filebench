@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
-- **Filebench Pro:** some tools are now marked Pro. They show what they do and unlock with a licence key, checked on your computer with nothing sent online. The free tools stay free.
+The first version with **Filebench Pro**. The free tools stay free and nothing changes about them.
+
+- **Filebench Pro tools** carry a Pro label. Until you enter a licence key they show what they do; the key is checked on your computer, and nothing is sent online.
+- **Build an application packet** (Pro): say what you're applying for (renting a home or getting a mortgage, in Canada). Filebench finds the documents in your folders, tells you what's missing, expired or too old, blacks out your SIN, and makes one PDF with a checklist page, under the size limit you choose. Everything stays on your computer.
 - **Sort documents** also recognises credit reports, reference letters, gift letters and purchase agreements.
 
 ## 0.1.0 (first release)
