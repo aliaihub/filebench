@@ -64,6 +64,12 @@
       stop: () => call('ai_stop'),
       chat: (messages, o = {}) => call('ai_chat', { messages, model: o.model ?? null, maxTokens: o.maxTokens ?? null }),
     },
+    // the Filebench Pro licence key, checked on this computer (src-tauri/src/licence.rs): nothing goes online
+    licence: {
+      status: () => call('licence_status'),           // { id, to, ed, at } or null
+      activate: key => call('licence_activate', { key }),
+      remove: () => call('licence_remove'),
+    },
   };
   window.claude = { use: async cap => cap === 'desktop' ? desktop : null };
   window.FBDesktop = desktop;   // read when the tools load, so tools that need the app only appear here
