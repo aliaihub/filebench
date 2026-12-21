@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Choose your tools.** The first time it opens, Filebench asks what you'll use it for and puts about eight tools on the main window. Add, remove or reorder them with **Edit**, or show every tool as before. Everything else stays under **All tools**, in search and in the suggestions for a dropped file.
+- **Keep it simple.** Four big buttons and larger text, for anyone who wants less on the screen.
+
 ## 0.2.0
 
 The first version with **Filebench Pro**. The free tools stay free and nothing changes about them.

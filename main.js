@@ -102,15 +102,106 @@
   // a slim line on every screen of the window version
   const webBar = () => mode !== 'web' ? '' : `<div class="webbar"><span>You’re using Filebench in a window. The desktop app adds the drag ring around files on your desktop and saves straight to your Downloads folder.</span>${desk.d?.install ? '<button class="btn" data-install>Get the app</button>' : ''}</div>`;
 
+  // ---------- my tools: what the main window shows ----------
+  // Kept in this window's storage: 'home' is null until someone answers the first question, then 'mine' (only the tools
+  // they picked) or 'all' (every tool). The picked tools are the starred ones, in order. 'simple' is bigger text and buttons.
+  // A tool can put itself in a starter set with sets: ['paper'].
+  const SETS = [
+    { k: 'photos', l: 'Photos and video', s: 'Shrink, crop, trim and share', c: 'image', ids: ['compress-images', 'resize-images', 'crop-images', 'remove-metadata', 'compress-video', 'trim-video', 'r-reel', 'video-to-gif'] },
+    { k: 'paper', l: 'Paperwork', s: 'PDFs, forms, letters and scans', c: 'pdf', ids: ['sign-pdf', 'fill-pdf-form', 'merge-pdf', 'compress-pdf', 'images-to-pdf', 'read-text', 'explain-letter'] },
+    { k: 'books', l: 'Bookkeeping and office', s: 'Combine, split, sort and rename documents', c: 'files', ids: ['merge-pdf', 'split-pdf', 'read-text', 'sort-documents', 'batch-rename', 'find-duplicates', 'make-zip'] },
+    { k: 'dev', l: 'Websites and code', s: 'Format, convert, encode and check', c: 'dev', ids: ['json-formatter', 'csv-json', 'base64', 'jwt-decoder', 'regex-tester', 'timestamp', 'uuid', 'hash-text'] },
+    { k: 'simple', l: 'Keep it simple', s: 'Four tools, big buttons and large text', c: 'text', n: 4, ids: ['explain-letter', 'read-text', 'sign-pdf', 'compress-images', 'merge-pdf', 'images-to-pdf'] },
+  ];
+  const setTools = s => [...new Set([...tools.filter(t => t.sets?.includes(s.k)).map(t => t.id), ...s.ids])].filter(id => tool(id)).slice(0, s.n || 8);
+  let look = store.get('home', null), simple = store.get('simple', false) === true, askRing = false;
+  const setLook = v => { look = v; store.set('home', v); };
+  const setSimple = v => { simple = v; store.set('simple', v); document.body.classList.toggle('simple', v); };
+  const favs = () => { const f = store.get('fav', []); return Array.isArray(f) ? f : []; }, isFav = id => favs().includes(id), setFavs = f => store.set('fav', [...new Set(f)]);
+  const mine = () => favs().map(tool).filter(Boolean);
+  const pin = id => { setFavs(isFav(id) ? favs().filter(x => x !== id) : [...favs(), id]); return isFav(id); };
+  document.body.classList.toggle('simple', simple);
+
+  // the first question
+  function askHome() {
+    const pick = [...SETS, { k: 'all', l: 'Show me everything', s: `All ${tools.length} tools on one page`, c: 'recipe' }];
+    $('#main').innerHTML = `${webBar()}<div id="setup"></div><section class="ask"><h1>What will you use Filebench for?</h1><p class="lead">This picks the tools on your main window. You can change them at any time, and every other tool stays one click away.</p>
+      <div class="tgrid">${pick.map(s => `<button class="task" data-set="${s.k}">${ico(s.c)}<b>${E(s.l)}</b><span>${E(s.s)}</span></button>`).join('')}</div></section><div id="sugg"></div>`;
+    $('.ask .tgrid').onclick = e => {
+      const k = e.target.closest('[data-set]')?.dataset.set; if (!k) return;
+      const s = SETS.find(x => x.k === k), own = store.get('recipes', []).map(x => x?.id).filter(Boolean);
+      if (s) setFavs([...favs(), ...setTools(s), ...own]);   // tools starred before, and people's own recipes, stay
+      setLook(s ? 'mine' : 'all'); setSimple(k === 'simple'); home(); window.scrollTo(0, 0);
+    };
+    dropTo = showSuggest;
+  }
+
+  const tile = t => `<button class="task" data-tool="${t.id}">${ico(t.cat)}<b>${E(t.name)}${pro(t)}</b><span>${E(t.d)}</span></button>`;
+  const allLink = () => `<a class="btn more" href="#all">See all ${tools.length} tools</a>`;
+  const footer = () => { const st = store.get('stats', { files: 0, saved: 0 }); return `<footer class="stats">${st.files ? `<b>${st.files.toLocaleString()}</b> files done · <b>${F.size(st.saved)}</b> saved · ` : ''}<b>0 bytes</b> uploaded. Everything runs on this computer.</footer>`; };
+  const dropBox = () => `<div class="drop" id="hdrop"><div class="glyph" aria-hidden="true"></div><strong>Drop any file here</strong><span>Filebench shows what it can do with it.${simple ? '' : ` Or press Ctrl K to search ${tools.length} tools.`}</span><input type="file" multiple aria-label="Choose files"></div>`;
+  function myHome() {
+    const list = mine(), rec = store.get('rec', []).map(tool).filter(t => t && !isFav(t.id)).slice(0, 6);
+    const box = `<div class="tasks"><div class="thead"><h2>${simple ? 'What would you like to do?' : 'My tools'}</h2><a href="#choose" class="btn">${simple ? 'Change' : 'Edit'}</a></div>${list.length ? `<div class="tgrid">${list.map(tile).join('')}</div>` : '<p class="hint">No tools here yet. Choose Edit to add some.</p>'}</div>`;
+    $('#main').innerHTML = `${webBar()}<div id="setup"></div><section class="hero mine">${simple ? box + dropBox() : dropBox() + box}</section><div id="sugg"></div>
+      ${rec.length && !simple ? `<section class="cont"><h2>Recently used</h2><div class="chips">${rec.map(t => `<a href="#${t.id}">${E(t.name)}</a>`).join('')}</div></section>` : ''}
+      <div class="morerow">${allLink()}</div>${footer()}`;
+  }
+  // after any version of the home page is drawn: tiles, dropped files, and files that came in from outside
+  function wireHome() {
+    const g = $('.tgrid'); if (g) g.onclick = e => { const b = e.target.closest('.task'); if (!b) return; const k = b.dataset.tool ? { go: b.dataset.tool } : TASKS[b.dataset.task]; goTool(k.go, homeFiles.filter(f => accepts(tool(k.go), f)), { opts: k.o }); };
+    wireDrop($('#hdrop'), files => showSuggest(files)); dropTo = showSuggest;
+  }
+
+  // every tool, with a star to keep it on the main window. With edit: also what's on the main window now, and its order
+  const catGrid = ([c, name, blurb], ts, stars) => `<section class="cat" id="cat-${c}"><h2>${ico(c)}${name}<small>${ts.length} tools · ${blurb}</small></h2><div class="grid">${ts.map(t => { const a = `<a href="#${t.id}"><b>${E(t.name)}${pro(t)}</b><span>${E(t.d)}</span></a>`; return stars ? `<div class="pinned" data-t="${t.id}">${a}<button class="pin" data-pin="${t.id}">★</button></div>` : a; }).join('')}</div></section>`;
+  function allTools(edit) {
+    view = edit ? '#choose' : '#all'; document.title = (edit ? 'Choose your tools' : 'All tools') + ' · Filebench'; homeFiles = []; dropTo = null;
+    const cats = [['recipe', 'Recipes', 'Several tools in a row, in one go'], ...CATS], of = c => c === 'recipe' ? recipes().map(x => tool(x.id)).filter(Boolean) : tools.filter(t => t.cat === c);
+    $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${edit ? 'Choose your tools' : 'All tools'}</div><div class="thead"><h1>${edit ? 'Choose your tools' : 'All tools'}</h1><a href="${edit ? '#' : '#choose'}" class="btn ${edit ? 'pri' : ''}">${edit ? 'Done' : 'Choose your tools'}</a></div>
+      ${edit ? `<section class="box now"><div class="thead"><h3>On your main window</h3><button class="link" data-x="clear">Remove all</button></div><ol id="now"></ol>
+        <h3>Add a ready-made set</h3><div class="chips">${SETS.filter(s => s.k !== 'simple').map(s => `<button data-add="${s.k}">${E(s.l)}</button>`).join('')}</div>
+        <label class="chk"><input type="checkbox" id="oall" ${look === 'all' ? 'checked' : ''}> Show every tool on the main window</label><label class="chk"><input type="checkbox" id="osim" ${simple ? 'checked' : ''}> Bigger text and buttons</label></section>` : ''}
+      <p class="lead">Click a star to keep a tool on your main window.</p><input type="text" id="tfind" placeholder="Find a tool, for example shrink" aria-label="Find a tool" autocomplete="off">
+      <div id="tcats">${cats.map(c => catGrid(c, of(c[0]), true)).join('')}</div><p class="hint" id="tnone" hidden>No tool matches that. Try another word.</p>`;
+    const M = $('#main'), marks = () => {
+      M.querySelectorAll('[data-pin]').forEach(b => { const on = isFav(b.dataset.pin), n = tool(b.dataset.pin).name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', `Keep ${n} on the main window`); b.title = on ? 'On your main window. Click to remove it' : 'Keep on your main window'; });
+      const now = $('#now'); if (!now) return; const list = mine();
+      now.innerHTML = list.map((t, i) => `<li data-id="${t.id}">${ico(t.cat)}<b>${E(t.name)}</b><button data-x="up" aria-label="Move ${E(t.name)} up" title="Move up" ${i ? '' : 'disabled'}>↑</button><button data-x="down" aria-label="Move ${E(t.name)} down" title="Move down" ${i < list.length - 1 ? '' : 'disabled'}>↓</button><button data-x="off" aria-label="Remove ${E(t.name)}" title="Remove">×</button></li>`).join('') || '<li class="hint">Nothing yet. Add a set, or click the stars below.</li>';
+    };
+    const changed = () => { if (edit && look !== 'mine') { setLook('mine'); $('#oall').checked = false; } marks(); side(); };
+    const undoable = (m, was) => F.toast(m, { label: 'Undo', fn: () => { setFavs(was); if ($('#now')) marks(); else if (!view) home(); side(); } });
+    M.onclick = e => {
+      if (view !== '#all' && view !== '#choose') return;
+      const b = e.target.closest('button'); if (!b) return; const was = favs();
+      if (b.dataset.pin) { const on = pin(b.dataset.pin); changed(); if (!edit) F.toast(on ? 'Added to your main window.' : 'Removed from your main window.'); return; }
+      if (b.dataset.add) { const s = SETS.find(x => x.k === b.dataset.add); setFavs([...was, ...setTools(s)]); changed(); return undoable(`${s.l} added.`, was); }
+      const x = b.dataset.x; if (!x) return;
+      if (x === 'clear') { if (!was.length) return; setFavs([]); changed(); return undoable('Your main window is empty.', was); }
+      const id = b.closest('li').dataset.id, list = mine().map(t => t.id), i = list.indexOf(id);
+      if (x === 'off') { list.splice(i, 1); setFavs(list); changed(); $('#now button:not(:disabled)')?.focus(); return undoable('Removed.', was); }
+      const j = x === 'up' ? i - 1 : i + 1; [list[i], list[j]] = [list[j], list[i]]; setFavs(list); changed();
+      const li = $(`#now li[data-id="${id}"]`); (li.querySelector(`[data-x=${x}]:not(:disabled)`) || li.querySelector('button:not(:disabled)')).focus();
+    };
+    if (edit) { $('#oall').onchange = e => { setLook(e.target.checked ? 'all' : 'mine'); side(); }; $('#osim').onchange = e => setSimple(e.target.checked); }
+    $('#tfind').oninput = e => {
+      const q = e.target.value.trim(); let any = false;
+      M.querySelectorAll('#tcats .cat').forEach(c => { let n = 0; c.querySelectorAll('.pinned').forEach(d => { const ok = score({ kw: '', ...tool(d.dataset.t) }, q) > 0; d.hidden = !ok; n += ok; }); c.hidden = !n; any ||= n > 0; });
+      $('#tnone').hidden = any;
+    };
+    marks(); side(); window.scrollTo(0, 0);
+  }
+
   // ---------- sidebar ----------
   function side() {
     const fav = store.get('fav', []).map(tool).filter(Boolean), rec = store.get('rec', []).map(tool).filter(Boolean);
     const link = t => `<a href="#${t.id}" class="${view === t.id ? 'on' : ''}">${E(t.name)}${pro(t)}</a>`;
     let h = '';
-    if (fav.length) h += '<h3>Favourites</h3>' + fav.map(link).join('');
-    if (rec.length) h += '<h3>Recent</h3>' + rec.slice(0, 4).map(link).join('');
-    h += '<h3>Recipes</h3>' + recipes().map(link).join('');
-    h += '<h3>All tools</h3>' + CATS.map(([c, name]) => { const ts = tools.filter(t => t.cat === c); const open = ts.some(t => t.id === view); return `<details ${open ? 'open' : ''}><summary>${name}<small>${ts.length}</small></summary>${ts.map(link).join('')}</details>`; }).join('');
+    const own = look === 'mine', old = rec.filter(t => !own || !fav.includes(t)).slice(0, 4);   // with their own tools, people find recipes under All tools
+    if (fav.length) h += `<h3>${own ? 'My tools' : 'Favourites'}</h3>` + fav.map(link).join('');
+    if (old.length) h += '<h3>Recent</h3>' + old.map(link).join('');
+    if (!own) h += '<h3>Recipes</h3>' + recipes().map(link).join('');
+    h += `<h3>All tools</h3><a href="#all" class="${view === '#all' ? 'on' : ''}">See all</a><a href="#choose" class="${view === '#choose' ? 'on' : ''}">Choose your tools</a>` + CATS.map(([c, name]) => { const ts = tools.filter(t => t.cat === c); const open = ts.some(t => t.id === view); return `<details ${open ? 'open' : ''}><summary>${name}<small>${ts.length}</small></summary>${ts.map(link).join('')}</details>`; }).join('');
     $('#side').innerHTML = h;
   }
 
@@ -118,29 +209,29 @@
   let homeFiles = [];
   function home() {
     view = null; document.title = 'Filebench'; homeFiles = []; dropTo = null;
-        if (mode === 'web' && !webOk()) return landing();
-    const st = store.get('stats', { files: 0, saved: 0 }), fav = store.get('fav', []).map(tool).filter(Boolean), rec = store.get('rec', []).map(tool).filter(Boolean);
+    if (mode === 'web' && !webOk()) return landing();
+    if (look !== 'all') { if (look === 'mine') { myHome(); wireHome(); } else askHome(); takePending(); setupCard(); side(); return; }
+    const fav = mine(), rec = store.get('rec', []).map(tool).filter(Boolean);
     const cont = [...fav, ...rec.filter(t => !fav.some(x => x.id === t.id))].slice(0, 8);
     $('#main').innerHTML = `${webBar()}<div id="setup"></div>
       <section class="hero">
-        <div class="drop" id="hdrop"><div class="glyph" aria-hidden="true"></div><strong>Drop any file here</strong><span>Filebench shows what it can do with it. Or press Ctrl K to search ${tools.length} tools.</span><input type="file" multiple aria-label="Choose files"></div>
-        <div class="tasks"><h2>What do you want to do?</h2><div class="tgrid">${TASKS.map((k, i) => `<button class="task" data-task="${i}">${ico(k.c)}<b>${E(k.l)}</b><span>${E(k.s)}</span></button>`).join('')}</div></div>
+        ${dropBox()}
+        <div class="tasks"><div class="thead"><h2>What do you want to do?</h2><a href="#choose" class="btn">Choose your tools</a></div><div class="tgrid">${TASKS.map((k, i) => `<button class="task" data-task="${i}">${ico(k.c)}<b>${E(k.l)}</b><span>${E(k.s)}</span></button>`).join('')}</div></div>
       </section>
       <div id="sugg"></div>
       ${cont.length ? `<section class="cont"><h2>Pick up where you left off</h2><div class="chips">${cont.map(t => `<a href="#${t.id}">${fav.some(x => x.id === t.id) ? '★ ' : ''}${E(t.name)}</a>`).join('')}</div></section>` : ''}
       <section class="recs"><h2>${ico('recipe')}Recipes<small>Several tools in a row, in one go. Save your own from any result.</small></h2><div class="rgrid">${recipes().map(r => `<a href="#${r.id}" class="rc"><b>${E(r.name)}</b><span>${r.steps.map(s => E(byId[s.id].name)).join(' → ')}</span></a>`).join('')}</div></section>
-      ${CATS.map(([c, name, blurb]) => { const ts = tools.filter(t => t.cat === c); return `<section class="cat" id="cat-${c}"><h2>${ico(c)}${name}<small>${ts.length} tools · ${blurb}</small></h2><div class="grid">${ts.map(t => `<a href="#${t.id}"><b>${E(t.name)}${pro(t)}</b><span>${E(t.d)}</span></a>`).join('')}</div></section>`; }).join('')}
-      <footer class="stats">${st.files ? `<b>${st.files.toLocaleString()}</b> files done · <b>${F.size(st.saved)}</b> saved · ` : ''}<b>0 bytes</b> uploaded. Everything runs on this computer.</footer>`;
-    $('.tgrid').onclick = e => { const b = e.target.closest('[data-task]'); if (!b) return; const k = TASKS[b.dataset.task]; goTool(k.go, homeFiles.filter(f => accepts(tool(k.go), f)), { opts: k.o }); };
-    const dz = $('#hdrop'); wireDrop(dz, files => showSuggest(files)); dropTo = showSuggest;
-    if (pending) { const fs = pending; pending = null; setTimeout(() => showSuggest(fs)); }
+      ${CATS.map(c => catGrid(c, tools.filter(t => t.cat === c[0]))).join('')}
+      ${footer()}`;
+    wireHome(); takePending();
     setupCard();
     side();
   }
+  function takePending() { if (pending) { const fs = pending; pending = null; setTimeout(() => showSuggest(fs)); } }
   function showSuggest(files) {
     homeFiles = files;
     const s = rankTools(suggest(files)), box = $('#sugg'), rs = recipes().filter(r => files.every(f => accepts(byId[r.steps[0].id], f)));
-    document.querySelectorAll('.task').forEach(b => { const t = tool(TASKS[b.dataset.task].go), fit = t && files.every(f => accepts(t, f)); b.classList.toggle('fit', fit); b.classList.toggle('dim', !fit); });
+    document.querySelectorAll('.hero .task').forEach(b => { const t = tool(b.dataset.tool || TASKS[b.dataset.task].go), fit = t && files.every(f => accepts(t, f)); b.classList.toggle('fit', fit); b.classList.toggle('dim', !fit); });
     box.innerHTML = `<div class="sugg"><p><b>${files.length === 1 ? E(files[0].name) : files.length + ' files'}</b> (${F.size(files.reduce((a, f) => a + f.size, 0))}). ${s.length ? 'Pick a tool, or one of the highlighted tasks:' : 'No tool takes this kind of file yet.'}</p><div class="chips">${[...rs, ...s].slice(0, 18).map(t => `<a href="#${t.id}" data-carry>${t.steps ? '◆ ' : ''}${E(t.name)}</a>`).join('')}</div></div>`;
     box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     box.querySelectorAll('[data-carry]').forEach(a => a.onclick = e => { e.preventDefault(); goTool(a.getAttribute('href').slice(1), files); });
@@ -183,9 +274,9 @@
     view = t.id; document.title = t.name + ' · Filebench';
     const rec = store.get('rec', []).filter(x => x !== t.id); rec.unshift(t.id); store.set('rec', rec.slice(0, 8));
     const fav = store.get('fav', []).includes(t.id), cat = CATS.find(c => c[0] === t.cat) || ['recipe', 'Recipes'];
-    $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${cat[1]}</div><div class="th">${ico(t.cat)}<h1>${E(t.name)}${pro(t)}</h1>${t.user ? '<button class="btn" id="rdel">Delete recipe</button>' : ''}<button class="star ${fav ? 'on' : ''}" id="star" aria-pressed="${fav}" aria-label="Favourite">★</button></div><p class="lead">${E(t.d)}</p>${webBar()}<div id="tool"></div>`;
+    $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${cat[1]}</div><div class="th">${ico(t.cat)}<h1>${E(t.name)}${pro(t)}</h1>${t.user ? '<button class="btn" id="rdel">Delete recipe</button>' : ''}<button class="star ${fav ? 'on' : ''}" id="star" aria-pressed="${fav}" aria-label="Keep on the main window" title="Keep on the main window">★</button></div><p class="lead">${E(t.d)}</p>${webBar()}<div id="tool"></div>`;
     $('#rdel')?.addEventListener('click', () => { store.set('recipes', store.get('recipes', []).filter(r => r.id !== t.id)); F.toast('Recipe deleted.'); location.hash = ''; });
-    $('#star').onclick = () => { let f = store.get('fav', []); f = f.includes(t.id) ? f.filter(x => x !== t.id) : [...f, t.id]; store.set('fav', f); $('#star').classList.toggle('on'); $('#star').setAttribute('aria-pressed', f.includes(t.id)); side(); };
+    $('#star').onclick = () => { const on = pin(t.id); $('#star').classList.toggle('on', on); $('#star').setAttribute('aria-pressed', on); F.toast(on ? 'Added to your main window.' : 'Removed from your main window.'); side(); };
     const el = $('#tool'); dropTo = null;
     if (t.kind === 'custom') t.mount(el, { dropzone, save: F.save });
     else if (t.kind === 'text') textTool(t, el);
@@ -319,7 +410,7 @@
         }
         if (a.dataset.a === 'recok') {
           const name = $('#rname', f).value.trim() || 'My recipe', id = 'r-u' + Date.now().toString(36);
-          store.set('recipes', [...store.get('recipes', []), { id, name, steps }]);
+          store.set('recipes', [...store.get('recipes', []), { id, name, steps }]); if (look === 'mine') setFavs([...favs(), id]);
           $('#keep', f).innerHTML = `<span class="hint">Saved. “${E(name)}” is on the home page.</span>`; side();
         }
       };
@@ -498,7 +589,7 @@
   // ---------- mobile menu, routing ----------
   $('#menu').onclick = () => $('#side').classList.toggle('open');
   $('#side').addEventListener('click', e => { if (e.target.closest('a')) $('#side').classList.remove('open'); });
-  const route = () => { const id = location.hash.slice(1), t = id && tool(id); if (t) { if (id !== view) open(t); } else if (id.startsWith('cat-')) { home(); document.getElementById(id)?.scrollIntoView(); } else home(); };
+  const route = () => { const id = location.hash.slice(1), t = id && tool(id); if (t) { if (id !== view) open(t); } else if (id === 'all' || id === 'choose') allTools(id === 'choose'); else if (id.startsWith('cat-')) { look === 'all' ? home() : allTools(); document.getElementById(id)?.scrollIntoView(); } else home(); };
   addEventListener('hashchange', route);
   // ---------- drag ring: the best tools for the dragged file, around the cursor ----------
   const cover = document.createElement('div'); cover.className = 'cover'; cover.hidden = true; document.body.append(cover);
@@ -716,7 +807,7 @@
       h = `<div class="sx"><b>Open files from the drag ring</b><span>The ring is running. Filebench was updated, so Claude needs your OK once more before it can open the files you drop on the ring.</span></div>
         <div class="go"><button class="btn pri" data-s="allow">Allow</button></div>`;
     } else {
-      if (flag.get('setup') === 'later') return;
+      if (flag.get('setup') === 'later' || ((look == null || simple) && !askRing)) return;   // one question at a time, and nothing extra in simple mode
       h = `<div class="sx"><b>Turn on the drag ring</b><span>Start dragging any file on your desktop or in File Explorer and the tools for it appear around the cursor. Drop it on one and Filebench opens with it, ready to go. The ring runs on its own and starts with Windows, even when Filebench is closed.</span></div>
         <div class="go"><button class="btn pri" data-s="on">Turn it on</button><button class="btn" data-s="later">Not now</button></div>`;
     }
@@ -732,7 +823,7 @@
   }
   // the Drag ring button at the top
   function ringMenu() {
-    if (!ring.on()) { flag.set('setup', null); if (view) location.hash = ''; else home(); return; }
+    if (!ring.on()) { flag.set('setup', null); askRing = true; if (view) location.hash = ''; else home(); return; }
     $('#ringpop')?.remove();
     const el = document.createElement('div'); el.id = 'ringpop'; el.className = 'pal';
     el.innerHTML = `<div class="palbox diagbox" role="dialog" aria-label="Drag ring"><h2>The drag ring is on</h2><p>Start dragging any file on your desktop or in File Explorer and its tools appear around the cursor. Its icon in the taskbar’s tray can pause it or stop it starting with Windows.</p>

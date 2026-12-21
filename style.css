@@ -368,3 +368,30 @@ body.ghost #shelf{display:none}
 .fillme .frows input[type=text],.fillme .frows input[type=date],.fillme .frows select{min-height:38px;padding:7px 10px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--field);font:inherit;color:inherit}
 .fillme .frows .hint{margin:4px 0 0;font-size:12px}
 @media (max-width:700px){.fillme .plist fieldset{grid-template-columns:minmax(0,1fr)}}
+
+/* choosing which tools the main window shows */
+.thead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.thead h1{font-size:clamp(30px,4vw,44px)}.thead h2,.thead h3{margin:0}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;flex:none}
+button.link{background:none;border:0;padding:8px 0;color:var(--redink);font-size:14px;text-decoration:underline}
+.hero.mine{align-items:start}.hero.mine .drop{min-height:300px}
+.hero.mine .task span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.morerow{margin-top:28px}
+.ask{max-width:860px;padding:4vh 0 0}.ask h1{font-size:clamp(30px,4.4vw,46px);margin-bottom:12px}
+.ask .task{min-height:84px;padding:14px 16px}.ask .task b{font-size:18px}.ask .task span{font-size:15px}
+.now{margin-bottom:28px}.now ol{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 24px}
+.now li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.now li b{flex:1;font-weight:600}
+.now li button{width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:none}.now li button:disabled{opacity:.3;cursor:default}
+.now .chk{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px}.now .chips{margin-bottom:8px}
+#tfind{max-width:420px}.pinned{display:flex;align-items:flex-start;border-bottom:1px solid var(--line)}
+.pinned[hidden],.cat[hidden]{display:none}.pinned a{flex:1;border:0}
+.pin{flex:none;width:40px;height:40px;margin-top:6px;border:0;border-radius:8px;background:none;font-size:20px;color:var(--mut);opacity:.55}
+.pin:hover{background:var(--panel2);opacity:1}.pin.on{color:var(--red);opacity:1}
+
+/* bigger text and buttons: no side list, and everything in the page scaled up */
+.simple .shell{grid-template-columns:minmax(0,1fr)}.simple .side,.simple .icon{display:none}
+.simple main{zoom:1.25;margin:0 auto;max-width:920px}
+.simple .hero{grid-template-columns:minmax(0,1fr)}.simple .hero.mine .drop{min-height:170px}.simple .drop .glyph{display:none}
+.simple .hero .task{min-height:96px;padding:16px}.simple .hero .task b{font-size:19px}.simple .hero .task span{font-size:15px}
+.simple .crumb a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;margin-right:6px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);font-weight:600}
+.simple .crumb a::before{content:"←";margin-right:8px}
