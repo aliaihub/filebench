@@ -64,6 +64,59 @@ pub fn languages() -> Result<Vec<Lang>, String> {
     Ok(out)
 }
 
+#[cfg(windows)]
+fn stream_of(bytes: &[u8]) -> Result<windows::Storage::Streams::InMemoryRandomAccessStream, String> {
+    use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
+    let stream = InMemoryRandomAccessStream::new().map_err(fail)?;
+    let writer = DataWriter::CreateDataWriter(&stream).map_err(fail)?;
+    writer.WriteBytes(bytes).map_err(fail)?;
+    writer.StoreAsync().map_err(fail)?.join().map_err(fail)?;
+    writer.FlushAsync().map_err(fail)?.join().map_err(fail)?;
+    writer.DetachStream().map_err(fail)?;
+    stream.Seek(0).map_err(fail)?;
+    Ok(stream)
+}
+
+/// Open a picture the web view can't, such as an iPhone's HEIC photo, with the decoders built into Windows.
+/// Gives back a JPEG, the right way up.
+#[cfg(windows)]
+pub fn to_jpeg(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    use windows::Graphics::Imaging::{
+        BitmapAlphaMode, BitmapDecoder, BitmapEncoder, BitmapPixelFormat, BitmapTransform, ColorManagementMode, ExifOrientationMode,
+    };
+    use windows::Storage::Streams::{DataReader, InMemoryRandomAccessStream};
+
+    start_winrt();
+    let bitmap = BitmapDecoder::CreateAsync(&stream_of(bytes)?)
+        .and_then(|d| d.join())
+        .and_then(|d| {
+            d.GetSoftwareBitmapTransformedAsync(
+                BitmapPixelFormat::Bgra8,
+                BitmapAlphaMode::Ignore,
+                &BitmapTransform::new()?,
+                ExifOrientationMode::RespectExifOrientation,
+                ColorManagementMode::ColorManageToSRgb,
+            )
+        })
+        .and_then(|b| b.join())
+        .map_err(|_| "ENOTSUP: Windows couldn't open this picture".to_string())?;
+    let out = InMemoryRandomAccessStream::new().map_err(fail)?;
+    let encoder = BitmapEncoder::CreateAsync(BitmapEncoder::JpegEncoderId().map_err(fail)?, &out).map_err(fail)?.join().map_err(fail)?;
+    encoder.SetSoftwareBitmap(&bitmap).map_err(fail)?;
+    encoder.FlushAsync().map_err(fail)?.join().map_err(fail)?;
+    let size = out.Size().map_err(fail)? as u32;
+    let reader = DataReader::CreateDataReader(&out.GetInputStreamAt(0).map_err(fail)?).map_err(fail)?;
+    reader.LoadAsync(size).map_err(fail)?.join().map_err(fail)?;
+    let mut data = vec![0u8; size as usize];
+    reader.ReadBytes(&mut data).map_err(fail)?;
+    Ok(data)
+}
+
+#[cfg(not(windows))]
+pub fn to_jpeg(_bytes: &[u8]) -> Result<Vec<u8>, String> {
+    Err("ENOTSUP: this picture needs Windows to open for now".into())
+}
+
 /// Read the text in a picture (PNG, JPEG, BMP, GIF, TIFF). `lang` is a language tag such as "en-US";
 /// empty means the languages of the person's Windows profile.
 #[cfg(windows)]
@@ -72,17 +125,9 @@ pub fn read(bytes: &[u8], lang: &str) -> Result<Reading, String> {
     use windows::Globalization::Language;
     use windows::Graphics::Imaging::{BitmapDecoder, BitmapPixelFormat, SoftwareBitmap};
     use windows::Media::Ocr::OcrEngine;
-    use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
 
     start_winrt();
-    let stream = InMemoryRandomAccessStream::new().map_err(fail)?;
-    let writer = DataWriter::CreateDataWriter(&stream).map_err(fail)?;
-    writer.WriteBytes(bytes).map_err(fail)?;
-    writer.StoreAsync().map_err(fail)?.join().map_err(fail)?;
-    writer.FlushAsync().map_err(fail)?.join().map_err(fail)?;
-    writer.DetachStream().map_err(fail)?;
-    stream.Seek(0).map_err(fail)?;
-
+    let stream = stream_of(bytes)?;
     let decoder = BitmapDecoder::CreateAsync(&stream)
         .map_err(fail)?
         .join()

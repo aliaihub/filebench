@@ -7,7 +7,7 @@
 
 use std::fs;
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
@@ -193,6 +193,33 @@ fn show_in_folder(path: String) -> Result<(), String> {
     r.map(|_| ()).map_err(err)
 }
 
+/// Open a saved result in the program the person uses for it. Only files Filebench saved (Downloads\\Filebench), and only
+/// documents, pictures, sound and video: never something that would run.
+#[tauri::command]
+fn open_saved(path: String) -> Result<(), String> {
+    let p = plain(fs::canonicalize(expand(&path)).map_err(err)?);
+    let root = plain(fs::canonicalize(home().join("Downloads").join("Filebench")).map_err(err)?);
+    if !can_open(&p, &root) {
+        return Err("EPERM: this kind of file can only be shown in its folder".into());
+    }
+    #[cfg(windows)]
+    let r = Command::new("explorer.exe").raw_arg(format!("\"{p}\"")).spawn();
+    #[cfg(target_os = "macos")]
+    let r = Command::new("open").arg(&p).spawn();
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let r = Command::new("xdg-open").arg(&p).spawn();
+    r.map(|_| ()).map_err(err)
+}
+
+fn can_open(path: &str, root: &str) -> bool {
+    const KINDS: [&str; 27] = [
+        "pdf", "xlsx", "csv", "txt", "md", "json", "srt", "vtt", "docx", "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "ico", "mp4",
+        "webm", "mov", "mkv", "mp3", "m4a", "wav", "ogg", "flac", "zip",
+    ];
+    let p = Path::new(path);
+    p.starts_with(root) && p.extension().is_some_and(|e| KINDS.contains(&e.to_string_lossy().to_lowercase().as_str()))
+}
+
 // ---------- the drag ring ----------
 
 /// Copy the ring that ships with the app into ~/.filebench and start it. It adds itself to startup,
@@ -259,6 +286,19 @@ async fn ocr_read(request: Request<'_>) -> Result<ocr::Reading, String> {
     tauri::async_runtime::spawn_blocking(move || ocr::read(&data, &lang))
         .await
         .map_err(|e| format!("EIO: {e}"))?
+}
+
+/// A picture the web view can't open (HEIC), as a JPEG.
+#[tauri::command]
+async fn picture_open(request: Request<'_>) -> Result<Response, String> {
+    let InvokeBody::Raw(data) = request.body() else {
+        return Err("EINVAL: expected the picture's bytes".into());
+    };
+    let data = data.clone();
+    tauri::async_runtime::spawn_blocking(move || ocr::to_jpeg(&data))
+        .await
+        .map_err(|e| format!("EIO: {e}"))?
+        .map(Response::new)
 }
 
 #[tauri::command]
@@ -430,6 +470,8 @@ fn main() {
             fs_rm,
             fs_realpath,
             show_in_folder,
+            open_saved,
+            picture_open,
             ring_install,
             ring_uninstall,
             update_check,
@@ -459,6 +501,23 @@ fn main() {
                 ai::stop_all(app);
             }
         });
+}
+
+#[cfg(test)]
+mod open_tests {
+    use super::can_open;
+
+    #[test]
+    fn opens_only_saved_documents() {
+        let dir = std::env::temp_dir().join("Filebench");
+        let at = |n: &str| can_open(&dir.join(n).to_string_lossy(), &dir.to_string_lossy());
+        assert!(at("a.XLSX"));
+        assert!(at("photos/b.jpg"));
+        assert!(!at("setup.exe"));
+        assert!(!at("page.html"));
+        assert!(!at("no-extension"));
+        assert!(!can_open(&std::env::temp_dir().join("Filebench2/c.pdf").to_string_lossy(), &dir.to_string_lossy()));
+    }
 }
 
 #[cfg(test)]
