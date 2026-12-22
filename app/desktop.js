@@ -76,12 +76,28 @@
   window.claude = { use: async cap => cap === 'desktop' ? desktop : null };
   window.FBDesktop = desktop;   // read when the tools load, so tools that need the app only appear here
 
-  // Updates: a little after opening, ask GitHub whether a newer Filebench exists, and offer it. This is the
-  // only request the app makes by itself. An empty file named no-updates in ~/.filebench stops it (see PRIVACY.md).
-  addEventListener('load', () => setTimeout(async () => {
-    try {
-      const v = await call('update_check');
-      if (v && window.FB) FB.toast('Filebench ' + v + ' is ready.', { label: 'Restart to update', fn: () => call('update_install').catch(e => FB.toast('Couldn’t update: ' + e.message)) });
-    } catch { /* offline, or no release yet: try again next time */ }
-  }, 8000));
+  // The strip along the bottom: this version, whether a newer one exists, and the button to get it. It's always there.
+  // A little after opening it asks GitHub once, and again only on a click. That's the only request the app makes by
+  // itself. An empty file named no-updates in ~/.filebench stops it (see PRIVACY.md).
+  addEventListener('load', async () => {
+    const strip = document.createElement('footer'); strip.className = 'ver'; strip.innerHTML = '<span></span><b role="status"></b><button type="button" hidden></button>';
+    const [ver, say, btn] = strip.children; document.body.append(strip); document.body.classList.add('has-ver');
+    const show = (text, label, fn, ready) => { say.textContent = text; btn.hidden = !label; btn.textContent = label || ''; btn.onclick = fn || null; strip.classList.toggle('ready', !!ready); };
+    const get = async v => {
+      show(`Getting version ${v}. Filebench will restart by itself.`, '', null, true);
+      try { await call('update_install'); check(true); }
+      catch (e) { console.error(e); show(`Couldn’t get version ${v}. Are you online?`, 'Try again', () => get(v), true); }
+    };
+    const check = async asked => {
+      show('Checking for updates…');
+      try {
+        const r = await call('update_check', { asked });
+        if (r.off) show('Automatic update checks are off', 'Check now', () => check(true));
+        else if (r.version) show(`Version ${r.version} is available`, 'Restart to update', () => get(r.version), true);
+        else show('Up to date', 'Check again', () => check(true));
+      } catch (e) { console.error(e); show('Couldn’t check for updates', 'Try again', () => check(true)); }
+    };
+    ver.textContent = 'Filebench'; call('plugin:app|version').then(v => { ver.textContent = 'Filebench ' + v; }).catch(() => { });
+    show('', 'Check for updates', () => { clearTimeout(soon); check(true); }); const soon = setTimeout(() => check(false), 8000);
+  });
 })();

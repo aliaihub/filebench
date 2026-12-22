@@ -485,3 +485,8 @@ button.link{background:none;border:0;padding:8px 0;color:var(--redink);font-size
 .lpage h4{margin:1em 0 .3em;font-size:1.1em}
 .lpage span{cursor:pointer;border-radius:4px}
 .lpage span.now{background:#ffe08a;color:#111;box-shadow:0 0 0 3px #ffe08a}
+.ver{position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;align-items:center;gap:4px 14px;min-height:36px;padding:0 16px;background:var(--panel2);border-top:1px solid var(--line);font-size:14px}
+.ver span,.ver button{flex:none}.ver span{color:var(--mut)}.ver b{font-weight:600}.ver button{min-height:32px;padding:0 6px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+.ver.ready{min-height:48px;background:#c4170c;border-color:#c4170c;color:#fff}.ver.ready span{color:inherit}.ver.ready button{margin-left:auto;min-height:36px;padding:0 16px;border-radius:8px;background:#fff;color:#0b0c0d;font-weight:600;text-decoration:none}
+.has-ver{padding-bottom:36px}.has-ver:has(.ver.ready){padding-bottom:48px}.has-ver .side{height:calc(100vh - 96px)}.has-ver:has(.ver.ready) .side{height:calc(100vh - 108px)}.has-ver .shell{min-height:calc(100vh - 96px)}.has-ver .toast{margin-bottom:44px}
+@media(max-width:900px){.has-ver .side,.has-ver:has(.ver.ready) .side{height:auto;bottom:36px}}.simple .ver{font-size:16px}@media(max-width:560px){.ver.ready span{display:none}}.shelf-work .ver{display:none}.shelf-work.has-ver{padding-bottom:0}

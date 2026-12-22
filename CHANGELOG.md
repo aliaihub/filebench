@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- **See your version, and whether there’s a newer one.** A strip along the bottom of the window always shows both, and turns red when an update is ready. **Check again** looks right away. Before, the offer was a message that was gone after six seconds.
+
 ## 0.2.1
 
 **If you use the application packet (Pro), please update.** In 0.2.0 a Social Insurance Number could stay readable in a packet when a page held it in a picture or a form box as well as in the text. That's fixed. Check packets you made with 0.2.0 before you send them again.
