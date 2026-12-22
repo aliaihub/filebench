@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Updates are hard to miss now.** The offer stays under the header until you choose **Restart to update** or **Later**. Before, it was gone after six seconds.
+
 ## 0.2.1
 
 **If you use the application packet (Pro), please update.** In 0.2.0 a Social Insurance Number could stay readable in a packet when a page held it in a picture or a form box as well as in the text. That's fixed. Check packets you made with 0.2.0 before you send them again.

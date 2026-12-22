@@ -78,10 +78,24 @@
 
   // Updates: a little after opening, ask GitHub whether a newer Filebench exists, and offer it. This is the
   // only request the app makes by itself. An empty file named no-updates in ~/.filebench stops it (see PRIVACY.md).
+  // The offer stays under the header until it's answered: a message that fades is too easy to miss.
+  function offer(v) {
+    if (document.getElementById('update')) return;
+    const bar = document.createElement('div'); bar.id = 'update'; bar.className = 'upd'; bar.setAttribute('role', 'status');
+    bar.innerHTML = '<span></span><button class="btn pri" type="button">Restart to update</button><button class="btn" type="button">Later</button>';
+    const [say, go, later] = bar.children; say.textContent = `Filebench ${v} is ready.`;
+    later.onclick = () => bar.remove();
+    go.onclick = async () => {
+      go.disabled = later.disabled = true; say.textContent = `Getting Filebench ${v}. It restarts by itself when it’s done.`;
+      try { await call('update_install'); }
+      catch (e) { go.disabled = later.disabled = false; go.textContent = 'Try again'; say.textContent = 'Couldn’t update: ' + (e?.message || e); }
+    };
+    document.querySelector('header.top').after(bar);
+  }
   addEventListener('load', () => setTimeout(async () => {
     try {
       const v = await call('update_check');
-      if (v && window.FB) FB.toast('Filebench ' + v + ' is ready.', { label: 'Restart to update', fn: () => call('update_install').catch(e => FB.toast('Couldn’t update: ' + e.message)) });
+      if (v) offer(v);
     } catch { /* offline, or no release yet: try again next time */ }
   }, 8000));
 })();

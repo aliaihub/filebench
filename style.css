@@ -485,3 +485,4 @@ button.link{background:none;border:0;padding:8px 0;color:var(--redink);font-size
 .lpage h4{margin:1em 0 .3em;font-size:1.1em}
 .lpage span{cursor:pointer;border-radius:4px}
 .lpage span.now{background:#ffe08a;color:#111;box-shadow:0 0 0 3px #ffe08a}
+.upd{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;padding:10px 16px;background:var(--panel2);border-bottom:1px solid var(--line)}.upd span{flex:1 1 260px;font-weight:600}.shelf-work .upd{display:none}
