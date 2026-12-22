@@ -398,7 +398,7 @@ window.FB = (() => {
       const pg = await doc.getPage(i), vp = pg.getViewport({ scale });
       const c = canvas(vp.width, vp.height), x = c.getContext('2d');
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-      await pg.render({ canvasContext: x, viewport: vp }).promise;
+      await pg.render({ canvasContext: x, viewport: vp, intent: 'print' }).promise;
       await each(c, i, doc.numPages, pg);
     }
     return doc;

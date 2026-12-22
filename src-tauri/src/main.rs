@@ -212,9 +212,9 @@ fn open_saved(path: String) -> Result<(), String> {
 }
 
 fn can_open(path: &str, root: &str) -> bool {
-    const KINDS: [&str; 27] = [
+    const KINDS: [&str; 28] = [
         "pdf", "xlsx", "csv", "txt", "md", "json", "srt", "vtt", "docx", "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "ico", "mp4",
-        "webm", "mov", "mkv", "mp3", "m4a", "wav", "ogg", "flac", "zip",
+        "webm", "mov", "mkv", "mp3", "m4a", "wav", "ogg", "flac", "zip", "ics",
     ];
     let p = Path::new(path);
     p.starts_with(root) && p.extension().is_some_and(|e| KINDS.contains(&e.to_string_lossy().to_lowercase().as_str()))
@@ -513,6 +513,7 @@ mod open_tests {
         let at = |n: &str| can_open(&dir.join(n).to_string_lossy(), &dir.to_string_lossy());
         assert!(at("a.XLSX"));
         assert!(at("photos/b.jpg"));
+        assert!(at("dates.ics"));
         assert!(!at("setup.exe"));
         assert!(!at("page.html"));
         assert!(!at("no-extension"));

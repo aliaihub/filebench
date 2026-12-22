@@ -18,6 +18,7 @@ That's all. In particular:
 - **Fonts and helper libraries ship inside the app.** The app's security settings block it from loading anything from the web, so a page can't quietly fetch something either.
 - **Reading text and sorting documents stay on your computer.** *Read text in images & scans* and *Sort documents* use the text recognition built into Windows. No AI service is called and nothing is downloaded. Sorting uses written rules, and each result says which words decided it.
 - **Explaining a letter stays on your computer.** The letter is read by Windows and explained by the AI model on your computer. Neither the letter nor the explanation is sent anywhere.
+- **Reading aloud stays on your computer.** Filebench only uses voices installed on this computer. Windows can also offer online voices, which send the words to Microsoft; Filebench never uses those.
 - **Your details for forms stay on your computer.** *Fill a form for me* keeps them in `%USERPROFILE%\.filebench\profile.json`, a plain file only you and the programs you run can read. Delete it to remove them. They're never sent anywhere.
 - **Your signature stays on your computer.** *Sign PDF* keeps it for next time only if you tick the box, inside the app's own storage on this computer. **Delete it from this computer** removes it. It's never sent anywhere.
 - **AI models run on your computer.** The AI engine listens on `127.0.0.1` only, so no other computer can reach it, and it never goes online. What you ask it, and the documents it reads, stay on the computer.

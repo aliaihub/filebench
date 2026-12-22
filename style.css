@@ -83,7 +83,7 @@ main{padding:28px clamp(16px,4vw,48px) 80px;max-width:1240px;width:100%}
 .lead{color:var(--mut);margin:0 0 22px;max-width:70ch}
 em.pro{display:inline-block;margin-left:.4em;padding:1px 6px;border:1px solid var(--red);border-radius:5px;color:var(--redink);font:700 11px/1.5 Inter,system-ui,sans-serif;font-style:normal;letter-spacing:.05em;text-transform:uppercase;vertical-align:middle}
 .work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
-.work.wide{grid-template-columns:minmax(0,1fr)}
+.work.wide,.work:has(.letter){grid-template-columns:minmax(0,1fr)}
 .box{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
 .box h3{font-size:17px;margin-bottom:12px}
 .files{list-style:none;margin:12px 0 0;padding:0}
@@ -461,3 +461,27 @@ button.link{background:none;border:0;padding:8px 0;color:var(--redink);font-size
 .gmark.on .ggrip{display:block}
 #gsum{font-size:18px;overflow-wrap:anywhere}
 @media(max-width:560px){.gsteps button{font-size:13px;padding:6px 4px}.gsteps b{display:block}.sgn .go .btn{flex:1 1 100%}}
+
+/* Letters: dates and reading aloud (t-letters.js) */
+.letter{margin-top:14px;display:grid;gap:18px}
+.letter [hidden]{display:none!important}
+.letter p{margin:0 0 4px}
+.letter h3{margin:0 0 10px;font-size:20px}
+.ldates{display:grid;gap:10px;margin:0 0 12px;padding:0;list-style:none}
+.ldates li,.out .ldates li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:10px}
+.ldates li>div{flex:1 1 320px;min-width:0}
+.ldates .lkind{font-size:15px}
+.ldates .lday{font-size:22px;font-weight:700;line-height:1.3}
+.ldates .laway{font-weight:600}
+.ldates .k-do .lkind,.ldates .k-do .laway{color:var(--redink)}
+.ldates .past{opacity:.75}
+.ldates .hint{margin-top:6px;overflow-wrap:anywhere}
+.lbar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;background:var(--bg)}
+.lbar .btn{min-width:48px;font-size:16px}
+.lbar .btn[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:-3px}
+.lvoice{min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:15px}
+.lpage{max-width:68ch;line-height:1.6;overflow-wrap:anywhere}
+.lpage p{margin:0 0 .7em}
+.lpage h4{margin:1em 0 .3em;font-size:1.1em}
+.lpage span{cursor:pointer;border-radius:4px}
+.lpage span.now{background:#ffe08a;color:#111;box-shadow:0 0 0 3px #ffe08a}
