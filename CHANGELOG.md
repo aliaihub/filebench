@@ -1,6 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
+
+**If you use the application packet (Pro), please update.** In 0.2.0 a Social Insurance Number could stay readable in a packet when a page held it in a picture or a form box as well as in the text. That's fixed. Check packets you made with 0.2.0 before you send them again.
+
+**New in Filebench Pro.** You can try all of these before you have a key, and everything stays on your computer:
+
+- **Bank statements to Excel**, CSV, QuickBooks or Xero files, with a check that every statement adds up.
+- **Receipts to Excel**, or as bills for QuickBooks and Xero, or as copies with clear file names.
+- **Client folders** keep each client's lists, files and categories, so you can close Filebench and carry on later.
+- **Match receipts to bank** shows which payments have no receipt.
+- **GST/HST summary** adds up the tax you can claim back for each return.
+- **Is this a scam?** checks a message for warning signs. The check itself is free.
+- **Family binder** puts what your family needs in an emergency in one place, to print or to lock with a password.
+
+**For everyone:**
 
 - **Choose your tools.** The first time it opens, Filebench asks what you'll use it for and puts about eight tools on the main window. Add, remove or reorder them with **Edit**, or show every tool as before. Everything else stays under **All tools**, in search and in the suggestions for a dropped file.
 - **Keep it simple.** Four big buttons with plain names, larger text, and settings folded away, for anyone who wants less on the screen.
