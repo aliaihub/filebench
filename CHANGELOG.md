@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+**Filebench is now called Sheetring.** It's the same app with a new name, made by the same people. Updating replaces the old app, so you won't have two. If you pinned it to the taskbar, pin it again.
+
+- Your settings, tools, licence key and free trials carry over.
+- Client folders and a family binder you already have stay where they are, under their old names.
+- New files are saved in `Downloads\Sheetring`. What's in `Downloads\Filebench` stays there, and **Saved files** shows both.
+- If you added Filebench to Claude desktop, Sheetring moves that entry to the new app. For Claude Code, run `claude mcp remove filebench`, then add it again from the **AI** panel.
+
 ## 0.2.2
 
 - **See your version, and whether there’s a newer one.** A strip along the bottom of the window always shows both, and turns red when an update is ready. **Check again** looks right away. Before, the offer was a message that was gone after six seconds.

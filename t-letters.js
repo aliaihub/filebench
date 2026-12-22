@@ -77,10 +77,10 @@
 
   // ---------- a calendar file ----------
   function calendar(list, from = '') {
-    const clean = s => String(s).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1'), stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Filebench//Letters//EN', 'CALSCALE:GREGORIAN'];
+    const clean = s => String(s).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1'), stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sheetring//Letters//EN', 'CALSCALE:GREGORIAN'];
     for (const [i, o] of list.entries()) {
       const d = o.date.replaceAll('-', ''), next = plus(o.date, 1).replaceAll('-', ''), timed = o.time && o.kind === 'meet', h = timed && +o.time.slice(0, 2), sum = `${o.title}${from ? ': ' + from : ''}`;
-      lines.push('BEGIN:VEVENT', `UID:${stamp}-${i}-${Math.random().toString(36).slice(2, 10)}@filebench`, `DTSTAMP:${stamp}`, ...(timed ? [`DTSTART:${d}T${o.time.replace(':', '')}00`, h < 23 ? `DTEND:${d}T${pad(h + 1)}${o.time.slice(3)}00` : `DTEND:${d}T235900`] : [`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${next}`]), `SUMMARY:${clean(sum)}`, `DESCRIPTION:${clean(`The letter says: “${o.words}”${o.time && !timed ? `\nTime: ${o.time}` : ''}`)}`);
+      lines.push('BEGIN:VEVENT', `UID:${stamp}-${i}-${Math.random().toString(36).slice(2, 10)}@sheetring`, `DTSTAMP:${stamp}`, ...(timed ? [`DTSTART:${d}T${o.time.replace(':', '')}00`, h < 23 ? `DTEND:${d}T${pad(h + 1)}${o.time.slice(3)}00` : `DTEND:${d}T235900`] : [`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${next}`]), `SUMMARY:${clean(sum)}`, `DESCRIPTION:${clean(`The letter says: “${o.words}”${o.time && !timed ? `\nTime: ${o.time}` : ''}`)}`);
       for (const [t, say] of timed ? [['-P1D', 'Tomorrow'], ['-PT2H', 'In 2 hours']] : [['-P7D', 'In a week'], ['-P1D', 'Tomorrow']]) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean(say + ': ' + sum)}`, `TRIGGER:${t}`, 'END:VALARM');
       lines.push('END:VEVENT');
     }

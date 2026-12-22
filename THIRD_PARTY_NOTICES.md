@@ -1,6 +1,6 @@
 # Third-party notices
 
-Filebench bundles these libraries in `lib/` so it works offline. Each is used unchanged, under its own license.
+Sheetring bundles these libraries in `lib/` so it works offline. Each is used unchanged, under its own license.
 
 | File | Library | License | Source |
 | --- | --- | --- | --- |

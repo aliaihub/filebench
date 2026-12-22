@@ -1,4 +1,4 @@
-// Filebench as a standalone app.
+// Sheetring as a standalone app.
 //
 // The pages were written for the Claude desktop app, which gives them file access through
 // window.claude.use('desktop'). Here the app's own backend (src-tauri/src/main.rs) gives the same features,
@@ -66,7 +66,7 @@
       stop: () => call('ai_stop'),
       chat: (messages, o = {}) => call('ai_chat', { messages, model: o.model ?? null, maxTokens: o.maxTokens ?? null }),
     },
-    // the Filebench Pro licence key, checked on this computer (src-tauri/src/licence.rs): nothing goes online
+    // the Sheetring Pro licence key, checked on this computer (src-tauri/src/licence.rs): nothing goes online
     licence: {
       status: () => call('licence_status'),           // { id, to, ed, at } or null
       activate: key => call('licence_activate', { key }),
@@ -84,7 +84,7 @@
     const [ver, say, btn] = strip.children; document.body.append(strip); document.body.classList.add('has-ver');
     const show = (text, label, fn, ready) => { say.textContent = text; btn.hidden = !label; btn.textContent = label || ''; btn.onclick = fn || null; strip.classList.toggle('ready', !!ready); };
     const get = async v => {
-      show(`Getting version ${v}. Filebench will restart by itself.`, '', null, true);
+      show(`Getting version ${v}. Sheetring will restart by itself.`, '', null, true);
       try { await call('update_install'); check(true); }
       catch (e) { console.error(e); show(`Couldn’t get version ${v}. Are you online?`, 'Try again', () => get(v), true); }
     };
@@ -97,7 +97,7 @@
         else show('Up to date', 'Check again', () => check(true));
       } catch (e) { console.error(e); show('Couldn’t check for updates', 'Try again', () => check(true)); }
     };
-    ver.textContent = 'Filebench'; call('plugin:app|version').then(v => { ver.textContent = 'Filebench ' + v; }).catch(() => { });
+    ver.textContent = 'Sheetring'; call('plugin:app|version').then(v => { ver.textContent = 'Sheetring ' + v; }).catch(() => { });
     show('', 'Check for updates', () => { clearTimeout(soon); check(true); }); const soon = setTimeout(() => check(false), 8000);
   });
 })();

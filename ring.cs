@@ -1,14 +1,14 @@
-// Filebench drag ring for Windows.
+// Sheetring drag ring for Windows.
 //
-// A small program of its own: it starts with Windows and runs whether or not Filebench is open. When you start
+// A small program of its own: it starts with Windows and runs whether or not Sheetring is open. When you start
 // dragging a file on the desktop or in File Explorer, a ring of the best tools for that file appears around the
-// cursor. Drop the file on a tool and Filebench opens with it, ready to go; drop it on the centre to see every tool.
+// cursor. Drop the file on a tool and Sheetring opens with it, ready to go; drop it on the centre to see every tool.
 // Drag past the ring, or let go anywhere else, and the drag carries on as normal.
 //
-// Filebench builds it on your computer with the C# compiler that comes with Windows, so no download is involved:
+// Sheetring builds it on your computer with the C# compiler that comes with Windows, so no download is involved:
 //   csc /target:winexe /out:FilebenchRing.exe /r:Microsoft.CSharp.dll /r:System.Web.Extensions.dll ring.cs
-// It lives in %USERPROFILE%\.filebench, with tools.json (which tools to show, written by Filebench) and inbox.json
-// (the file you dropped and the tool you chose, read by Filebench). It only reads which files are selected; it never
+// It lives in %USERPROFILE%\.filebench, with tools.json (which tools to show, written by Sheetring) and inbox.json
+// (the file you dropped and the tool you chose, read by Sheetring). It only reads which files are selected; it never
 // changes, moves or uploads them. Its tray icon can pause it, stop it starting with Windows, or quit.
 //
 // Arguments: (none) run;  --quit  stop the running copy;  --uninstall  stop it and remove it from startup;
@@ -61,14 +61,17 @@ static class Program {
 
 // ---------- start with Windows: a value under HKCU\...\Run ----------
 static class Startup {
-  const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "Filebench ring";
+  const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "Sheetring drag ring", Old = "Filebench ring";
   static string Off { get { return Path.Combine(Ring.Home, "no-startup"); } }
   public static bool On { get { try { using (var k = Registry.CurrentUser.OpenSubKey(Key)) return k != null && k.GetValue(Name) != null; } catch { return false; } } }
-  public static void Ensure() { if (!File.Exists(Off)) Set(true); }
+  public static void Ensure() {
+    try { using (var k = Registry.CurrentUser.OpenSubKey(Key, true)) if (k != null) k.DeleteValue(Old, false); } catch { }   // its name before the app was renamed
+    if (!File.Exists(Off)) Set(true);
+  }
   public static void Set(bool on) {
     try {
       using (var k = Registry.CurrentUser.CreateSubKey(Key)) {
-        if (on) k.SetValue(Name, "\"" + Application.ExecutablePath + "\""); else k.DeleteValue(Name, false);
+        if (on) k.SetValue(Name, "\"" + Application.ExecutablePath + "\""); else { k.DeleteValue(Name, false); k.DeleteValue(Old, false); }
       }
       if (on) { if (File.Exists(Off)) File.Delete(Off); } else File.WriteAllText(Off, "");
     } catch { }
@@ -115,7 +118,7 @@ class Ring : Form {
   public Ring() : this(true) { }
   public Ring(bool live) {
     FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual;
-    Text = "Filebench ring"; AllowDrop = true;
+    Text = "Sheetring ring"; AllowDrop = true;
     Bounds = new Rectangle(-32000, -32000, 10, 10);
     CreateHandle();
     try { Directory.CreateDirectory(Home); if (File.Exists(QuitFile)) File.Delete(QuitFile); } catch { }
@@ -137,15 +140,15 @@ class Ring : Form {
   // ---------- tray icon ----------
   void SetupIcon() {
     icon.Icon = DrawTrayIcon();
-    icon.Text = "Filebench drag ring";
+    icon.Text = "Sheetring drag ring";
     var menu = new ContextMenuStrip();
-    var head = new ToolStripMenuItem("Filebench drag ring") { Enabled = false };
+    var head = new ToolStripMenuItem("Sheetring drag ring") { Enabled = false };
     var pause = new ToolStripMenuItem("Pause the ring") { CheckOnClick = true };
-    pause.CheckedChanged += delegate { paused = pause.Checked; icon.Text = paused ? "Filebench drag ring (paused)" : "Filebench drag ring"; };
+    pause.CheckedChanged += delegate { paused = pause.Checked; icon.Text = paused ? "Sheetring drag ring (paused)" : "Sheetring drag ring"; };
     var boot = new ToolStripMenuItem("Start with Windows") { CheckOnClick = true };
     menu.Opening += delegate { boot.Checked = Startup.On; };
     boot.Click += delegate { Startup.Set(boot.Checked); };
-    var open = new ToolStripMenuItem("Open Filebench");
+    var open = new ToolStripMenuItem("Open Sheetring");
     open.Click += delegate { OpenApp(); };
     var quit = new ToolStripMenuItem("Quit");
     quit.Click += delegate { Quit(); };
@@ -373,7 +376,7 @@ class Ring : Form {
     OpenApp();
   }
 
-  // The standalone app writes its own path to app.txt each time it starts. Otherwise Filebench is the Claude app,
+  // The standalone app writes its own path to app.txt each time it starts. Otherwise Sheetring is the Claude app,
   // and Claude puts its shortcut in the Start menu under "Claude Apps".
   void OpenApp() {
     try {
@@ -386,10 +389,10 @@ class Ring : Form {
     try {
       string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Claude Apps");
       string lnk = null;
-      if (Directory.Exists(dir)) foreach (var f in Directory.GetFiles(dir, "Filebench*.lnk")) { lnk = f; break; }
+      if (Directory.Exists(dir)) foreach (var n in new[] { "Sheetring*.lnk", "Filebench*.lnk" }) foreach (var f in Directory.GetFiles(dir, n)) if (lnk == null) lnk = f;
       if (lnk != null) { Process.Start(new ProcessStartInfo(lnk) { UseShellExecute = true }); return; }
     } catch { }
-    icon.ShowBalloonTip(4000, "Filebench", "Couldn't find the Filebench app. Open Filebench once, then try again.", ToolTipIcon.Info);
+    icon.ShowBalloonTip(4000, "Sheetring", "Couldn't find the Sheetring app. Open Sheetring once, then try again.", ToolTipIcon.Info);
   }
 
   // ---------- drawing ----------
@@ -496,7 +499,7 @@ class Ring : Form {
     return outp.Count > 3 ? outp.GetRange(0, 3) : outp;
   }
 
-  // the category icons from Filebench, drawn on a 24-unit grid
+  // the category icons from Sheetring, drawn on a 24-unit grid
   static void DrawGlyph(Graphics g, string cat, float x, float y, Color col) {
     var st = g.Save(); g.TranslateTransform(x, y); g.ScaleTransform(22 / 24f, 22 / 24f);
     using (var p = new Pen(col, 2.2f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round }) {

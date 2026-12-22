@@ -1,5 +1,5 @@
 # Builds the Windows installer and publishes a GitHub release when a version tag is pushed (for example v0.1.0).
-# The release includes latest.json, which installed copies of Filebench read to offer the update.
+# The release includes latest.json, which installed copies of Sheetring read to offer the update.
 #
 # Needs two repository secrets:
 #   TAURI_SIGNING_PRIVATE_KEY   the contents of the private key made with
@@ -30,7 +30,7 @@ jobs:
         if: github.repository == 'aliaihub/filebench' && env.HAS_PRO != 'true'
         shell: bash
         run: |
-          echo "::error::The FILEBENCH_PRO_DEPLOY_KEY secret is missing, so this release would ship without Filebench Pro."
+          echo "::error::The FILEBENCH_PRO_DEPLOY_KEY secret is missing, so this release would ship without Sheetring Pro."
           exit 1
       - name: Get the Pro tools
         if: env.HAS_PRO == 'true'
@@ -58,7 +58,7 @@ jobs:
           FILEBENCH_PRO: ${{ github.workspace }}/pro
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: Filebench ${{ github.ref_name }}
-          releaseBody: Download the .exe below to install Filebench for Windows. What's new is in CHANGELOG.md. The installer isn't code-signed yet, so Windows may ask once - click More info, then Run anyway.
+          releaseName: Sheetring ${{ github.ref_name }}
+          releaseBody: Download the .exe below to install Sheetring for Windows. What's new is in CHANGELOG.md. The installer isn't code-signed yet, so Windows may ask once - click More info, then Run anyway.
           releaseDraft: true
           includeUpdaterJson: true

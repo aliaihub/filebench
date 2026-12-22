@@ -1,4 +1,4 @@
-// Filebench core: tool registry, library loader, saving, and shared media helpers.
+// Sheetring core: tool registry, library loader, saving, and shared media helpers.
 window.FB = (() => {
   const tools = [];
   // Helper libraries ship with the app in lib/ (pinned copies of these exact CDN builds).
@@ -57,11 +57,11 @@ window.FB = (() => {
     items.forEach((i, k) => z.file(names[k], i.blob));
     return z.generateAsync({ type: 'blob' });
   }
-  // In the installed desktop app with full access, results go straight into Downloads\Filebench.
+  // In the installed desktop app with full access, results go straight into Downloads\Sheetring.
   let desk = null;
   const deskSave = async () => { try { return !!desk?.fs && (await desk.permissions.state('full-access')) === 'granted'; } catch { return false; } };
   // A result name can come from inside a ZIP, so treat it as untrusted: keep its folders, but drop empty, '.' and
-  // '..' parts and characters Windows can't use, so the file always lands inside Downloads\Filebench.
+  // '..' parts and characters Windows can't use, so the file always lands inside Downloads\Sheetring.
   function safeRel(name) {
     const parts = String(name).split(/[\\/]+/)
       .map(p => p.replace(/[\x00-\x1f<>:"|?*]/g, '_').replace(/[. ]+$/, '').trim())
@@ -70,7 +70,7 @@ window.FB = (() => {
     return parts.length ? parts.join('/') : 'file';
   }
   async function saveToDisk(name, blob) {
-    const root = '~/Downloads/Filebench', rel = safeRel(name), cut = rel.lastIndexOf('/');
+    const root = '~/Downloads/Sheetring', rel = safeRel(name), cut = rel.lastIndexOf('/');
     const dir = cut < 0 ? root : root + '/' + rel.slice(0, cut), leaf = rel.slice(cut + 1);
     await desk.fs.mkdir(dir, { recursive: true });
     const e = ext(leaf) ? '.' + ext(leaf) : '';
@@ -78,7 +78,7 @@ window.FB = (() => {
     await desk.fs.writeFile(dir + '/' + n, new Uint8Array(await blob.arrayBuffer()));
     const shown = (cut < 0 ? '' : rel.slice(0, cut) + '/') + n;
     const full = await desk.fs.realpath(dir + '/' + n).catch(() => null);
-    toast('Saved ' + shown + ' to Downloads\\Filebench', full && (desk.shell.open ? { label: 'Open', fn: () => openSaved(full) } : { label: 'Show in folder', fn: () => desk.shell.showItemInFolder(full).catch(() => {}) }));
+    toast('Saved ' + shown + ' to Downloads\\Sheetring', full && (desk.shell.open ? { label: 'Open', fn: () => openSaved(full) } : { label: 'Show in folder', fn: () => desk.shell.showItemInFolder(full).catch(() => {}) }));
     return full;
   }
   // open a saved file in its own program, or show it in its folder when it's a kind that can't be opened from here
@@ -86,7 +86,7 @@ window.FB = (() => {
   // a line that stays on the screen after saving, for tools that end in one file
   function savedNote(el, path) {
     if (!path || !desk?.shell) return; el.hidden = false; el.className = 'savednote'; el.setAttribute('role', 'status');
-    el.innerHTML = `<span><b>Saved.</b> ${esc(path.split(/[\\/]/).pop())} is in Downloads\\Filebench.</span> <button class="btn" type="button">Open</button><button class="btn" type="button">Show in folder</button>`;
+    el.innerHTML = `<span><b>Saved.</b> ${esc(path.split(/[\\/]/).pop())} is in Downloads\\Sheetring.</span> <button class="btn" type="button">Open</button><button class="btn" type="button">Show in folder</button>`;
     const [o, s] = el.querySelectorAll('button'); o.onclick = () => openSaved(path); s.onclick = () => desk.shell.showItemInFolder(path).catch(() => {});
   }
   async function save(name, blob) {
@@ -127,7 +127,7 @@ window.FB = (() => {
           try { return await createImageBitmap(new Blob([await open(new Uint8Array(await file.arrayBuffer()))], { type: 'image/jpeg' })); }
           catch { throw new Error(file.name + ' is an iPhone photo (HEIC), and this computer is missing the Windows add-on that opens them. Install “HEIF Image Extensions” and “HEVC Video Extensions” from the Microsoft Store, or on the iPhone choose Settings, Camera, Formats, Most Compatible.'); }
         }
-        throw new Error(file.name + ' is not an image ' + (window.FBDesktop ? 'Filebench' : 'this browser') + ' can open.');
+        throw new Error(file.name + ' is not an image ' + (window.FBDesktop ? 'Sheetring' : 'this browser') + ' can open.');
       }
       finally { setTimeout(() => URL.revokeObjectURL(u), 1000); }
     }
@@ -303,7 +303,7 @@ window.FB = (() => {
   async function vinput(file) {
     const M = await lib('mb'), input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
     if (!file.size) throw new Error(file.name + ' is empty.');
-    if (!await input.canRead().catch(() => false)) throw new Error(/^(avi|wmv|flv|mpe?g)$/.test(ext(file.name)) ? file.name + ' is an old kind of video (' + ext(file.name).toUpperCase() + ') that Filebench can’t open.' : file.name + ' could not be opened as a video or sound. The file may be damaged or not finished downloading.');
+    if (!await input.canRead().catch(() => false)) throw new Error(/^(avi|wmv|flv|mpe?g)$/.test(ext(file.name)) ? file.name + ' is an old kind of video (' + ext(file.name).toUpperCase() + ') that Sheetring can’t open.' : file.name + ' could not be opened as a video or sound. The file may be damaged or not finished downloading.');
     try { await input.getTracks(); } catch { throw new Error(file.name + ' is damaged or not finished downloading, so it can’t be opened.'); }
     return { M, input };
   }
@@ -448,7 +448,7 @@ window.FB = (() => {
     try { xfa = !!doc.catalog.lookup(P.PDFName.of('AcroForm'))?.get(P.PDFName.of('XFA')); } catch { }
     return { doc, xfa, bytes };
   }
-  const XFA_ONLY = 'This form is made for Adobe Acrobat Reader only (an XFA form), so Filebench can’t fill it. Open it in Adobe Acrobat Reader instead.';
+  const XFA_ONLY = 'This form is made for Adobe Acrobat Reader only (an XFA form), so Sheetring can’t fill it. Open it in Adobe Acrobat Reader instead.';
   async function renderPages(file, scale, each, password) {
     const doc = await openPdf(file, password);
     for (let i = 1; i <= doc.numPages; i++) {

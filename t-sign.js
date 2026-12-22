@@ -1,6 +1,6 @@
 // Sign PDF: one step at a time. Choose the document, make a signature, put it in place, save.
 //
-// Filebench looks for the place to sign (the word "Signature", or a signature box) and offers to put it there. Everything
+// Sheetring looks for the place to sign (the word "Signature", or a signature box) and offers to put it there. Everything
 // placed can be moved, resized and removed until it's saved. Positions are kept as fractions of the page as it's shown,
 // and turned into PDF points at the end, so turned and cropped pages come out right too.
 {
@@ -87,7 +87,7 @@
   F.sign = { openDoc, places, stamp, trim, written, fromPhoto };   // for tests
 
   F.add({
-    id: 'sign-pdf', cat: 'pdf', name: 'Sign PDF', d: 'Sign a document in four small steps. Filebench finds the place to sign, and you can move everything until it looks right. Works with PDFs and with photos of a paper.',
+    id: 'sign-pdf', cat: 'pdf', name: 'Sign PDF', d: 'Sign a document in four small steps. Sheetring finds the place to sign, and you can move everything until it looks right. Works with PDFs and with photos of a paper.',
     kw: 'signature esign sign document contract lease agreement initials date sign photo', kind: 'custom', accept: ACCEPT,
     mount(el, ctx) {
       const STEPS = ['Document', 'Signature', 'Place it', 'Save'];

@@ -1,6 +1,6 @@
 // Windows app only: the page's side of the AI server.
 //
-// AI apps (Claude, and others that speak MCP) start `filebench.exe --mcp`, which passes each request to
+// AI apps (Claude, and others that speak MCP) start `sheetring.exe --mcp`, which passes each request to
 // this window through the app (src-tauri/src/bridge.rs and mcp.rs). Here the request runs the same tool
 // code as the buttons do, results are saved to a folder, and the answer goes back as text for the model.
 // Also: the setup steps the AI panel (app/ai.js) shows.
@@ -96,7 +96,7 @@
     const t = byId(tool);
     if (!t) {
       const custom = F.tools.find(x => x.id === tool);
-      throw new Error(custom ? `${custom.name} needs you to drag and click on screen, so it only works in the Filebench window.` : `There's no tool "${tool}". Call list_tools to find one.`);
+      throw new Error(custom ? `${custom.name} needs you to drag and click on screen, so it only works in the Sheetring window.` : `There's no tool "${tool}". Call list_tools to find one.`);
     }
     const o = options(t, given);
     const t0 = performance.now();
@@ -116,7 +116,7 @@
     const inputs = [];
     for (const p of files) inputs.push(await readInput(p));
 
-    const dir = save_to ? String(save_to).replace(/[\\/]+$/, '') : '~\\Downloads\\Filebench';
+    const dir = save_to ? String(save_to).replace(/[\\/]+$/, '') : '~\\Downloads\\Sheetring';
     const saved = [], texts = [], notes = [], errors = [];
     const jobs = t.all ? [inputs] : inputs.map(f => [f]);
     for (const job of jobs) {
@@ -162,12 +162,12 @@
   window.FBBridgeSetup = {
     async html() {
       let s = {}; try { s = await invoke('mcp_setup'); } catch { }
-      const exe = s.exe || 'filebench.exe';
-      this.json = JSON.stringify({ mcpServers: { filebench: { command: exe, args: ['--mcp'] } } }, null, 2);
-      this.cli = `claude mcp add filebench -- "${exe}" --mcp`;
-      return `<p>Let Claude and other AI apps run Filebench’s tools for you: “shrink these videos for email”, “sort the scans in my Downloads”. The tools run here, on your computer. Filebench uploads nothing. The AI app sees the file names and any text a tool returns, the same as for anything else you ask it.</p>
+      const exe = s.exe || 'sheetring.exe';
+      this.json = JSON.stringify({ mcpServers: { sheetring: { command: exe, args: ['--mcp'] } } }, null, 2);
+      this.cli = `claude mcp add sheetring -- "${exe}" --mcp`;
+      return `<p>Let Claude and other AI apps run Sheetring’s tools for you: “shrink these videos for email”, “sort the scans in my Downloads”. The tools run here, on your computer. Sheetring uploads nothing. The AI app sees the file names and any text a tool returns, the same as for anything else you ask it.</p>
         <h4>Claude desktop</h4>
-        <p>${s.added ? 'Filebench is already added. Restart Claude if you don’t see it yet.' : s.claude ? 'One click adds Filebench to Claude’s settings (a copy of the old settings is kept). Then restart Claude.' : 'Claude desktop isn’t installed on this computer.'}</p>
+        <p>${s.added ? 'Sheetring is already added. Restart Claude if you don’t see it yet.' : s.claude ? 'One click adds Sheetring to Claude’s settings (a copy of the old settings is kept). Then restart Claude.' : 'Claude desktop isn’t installed on this computer.'}</p>
         ${s.claude && !s.added ? '<div class="go"><button class="btn pri" data-a="add">Add to Claude</button></div>' : ''}
         <h4>Claude Code</h4><p>Run this in a terminal:</p><pre class="code">${E(this.cli)}</pre><div class="go"><button class="btn" data-a="cli">Copy command</button></div>
         <h4>Other AI apps</h4><p>Add this to the app’s MCP settings:</p><pre class="code">${E(this.json)}</pre><div class="go"><button class="btn" data-a="json">Copy settings</button></div>`;
@@ -177,7 +177,7 @@
       if (a === 'cli') { F.copy(this.cli); return true; }
       if (a === 'json') { F.copy(this.json); return true; }
       if (a === 'add') {
-        try { await invoke('mcp_add_claude'); F.toast('Added. Restart Claude to use Filebench there.'); done?.(); }
+        try { await invoke('mcp_add_claude'); F.toast('Added. Restart Claude to use Sheetring there.'); done?.(); }
         catch (err) { F.toast(String(err.message || err)); }
         return true;
       }

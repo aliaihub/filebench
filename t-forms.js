@@ -334,7 +334,7 @@
   // ---------- the tool ----------
   F.add({
     id: 'auto-fill-form', cat: 'pdf', kind: 'custom', name: 'Fill a form for me', accept: PDF,
-    d: 'Drop a PDF form. Filebench fills it from your details, which it can read from your own passport, ID or bills, and shows where each answer came from. You check it all before saving. Everything stays on your computer.',
+    d: 'Drop a PDF form. Sheetring fills it from your details, which it can read from your own passport, ID or bills, and shows where each answer came from. You check it all before saving. Everything stays on your computer.',
     kw: 'auto fill autofill form application profile my details passport ai immigration government acroform',
     mount(el, ctx) {
       el.innerHTML = `<div class="work fillme">
