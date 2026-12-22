@@ -379,7 +379,7 @@ button.link{background:none;border:0;padding:8px 0;color:var(--redink);font-size
 .morerow{margin-top:28px}
 .ask{max-width:860px;padding:4vh 0 0}.ask h1{font-size:clamp(30px,4.4vw,46px);margin-bottom:12px}
 .ask .task{min-height:84px;padding:14px 16px}.ask .task b{font-size:18px}.ask .task span{font-size:15px}
-.now{margin-bottom:28px}.now ol{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 24px}
+.now{margin-bottom:28px}.now ol{list-style:none;margin:0 0 20px;padding:0;max-width:560px}
 .now li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.now li b{flex:1;font-weight:600}
 .now li button{width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:none}.now li button:disabled{opacity:.3;cursor:default}
 .now .chk{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px}.now .chips{margin-bottom:8px}
@@ -395,3 +395,16 @@ button.link{background:none;border:0;padding:8px 0;color:var(--redink);font-size
 .simple .hero .task{min-height:96px;padding:16px}.simple .hero .task b{font-size:19px}.simple .hero .task span{font-size:15px}
 .simple .crumb a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;margin-right:6px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);font-weight:600}
 .simple .crumb a::before{content:"←";margin-right:8px}
+
+/* fewer choices at a time */
+.hero[hidden],.ask[hidden]{display:none}
+.now .link+.link{margin-left:16px}
+.drop span.btn{display:inline-flex;align-items:center;margin-top:10px;color:var(--ink);background:var(--bg);font-size:16px}
+.drop.has{min-height:56px;padding:10px}.drop.has strong{font-size:16px}.drop.has span{display:none}
+.pick .hint{margin:0 0 14px;overflow-wrap:anywhere}.pick .tgrid{margin-bottom:14px}.pick .task b{font-size:17px}
+.star{width:auto;flex:none;padding:0 14px;display:inline-flex;align-items:center;gap:8px}.star .sl{font-size:14px;font-weight:600;color:var(--ink)}
+.note{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}.note .btn{flex:none}
+.fold{margin-top:16px}.fold>summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;font-weight:600;text-decoration:underline}
+.hero.mine+#setup .setup{margin:24px 0 0}
+.simple .star,.simple .keys,.simple .find kbd{display:none}.simple .find,.simple .ghost{font-size:18px}
+@media(max-width:700px){.star .sl{display:none}.note{flex-direction:column;align-items:flex-start}}
