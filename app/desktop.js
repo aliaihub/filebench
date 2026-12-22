@@ -76,26 +76,28 @@
   window.claude = { use: async cap => cap === 'desktop' ? desktop : null };
   window.FBDesktop = desktop;   // read when the tools load, so tools that need the app only appear here
 
-  // Updates: a little after opening, ask GitHub whether a newer Filebench exists, and offer it. This is the
-  // only request the app makes by itself. An empty file named no-updates in ~/.filebench stops it (see PRIVACY.md).
-  // The offer stays under the header until it's answered: a message that fades is too easy to miss.
-  function offer(v) {
-    if (document.getElementById('update')) return;
-    const bar = document.createElement('div'); bar.id = 'update'; bar.className = 'upd'; bar.setAttribute('role', 'status');
-    bar.innerHTML = '<span></span><button class="btn pri" type="button">Restart to update</button><button class="btn" type="button">Later</button>';
-    const [say, go, later] = bar.children; say.textContent = `Filebench ${v} is ready.`;
-    later.onclick = () => bar.remove();
-    go.onclick = async () => {
-      go.disabled = later.disabled = true; say.textContent = `Getting Filebench ${v}. It restarts by itself when it’s done.`;
-      try { await call('update_install'); }
-      catch (e) { go.disabled = later.disabled = false; go.textContent = 'Try again'; say.textContent = 'Couldn’t update: ' + (e?.message || e); }
+  // The strip along the bottom: this version, whether a newer one exists, and the button to get it. It's always there.
+  // A little after opening it asks GitHub once, and again only on a click. That's the only request the app makes by
+  // itself. An empty file named no-updates in ~/.filebench stops it (see PRIVACY.md).
+  addEventListener('load', async () => {
+    const strip = document.createElement('footer'); strip.className = 'ver'; strip.innerHTML = '<span></span><b role="status"></b><button type="button" hidden></button>';
+    const [ver, say, btn] = strip.children; document.body.append(strip); document.body.classList.add('has-ver');
+    const show = (text, label, fn, ready) => { say.textContent = text; btn.hidden = !label; btn.textContent = label || ''; btn.onclick = fn || null; strip.classList.toggle('ready', !!ready); };
+    const get = async v => {
+      show(`Getting version ${v}. Filebench will restart by itself.`, '', null, true);
+      try { await call('update_install'); check(true); }
+      catch (e) { console.error(e); show(`Couldn’t get version ${v}. Are you online?`, 'Try again', () => get(v), true); }
     };
-    document.querySelector('header.top').after(bar);
-  }
-  addEventListener('load', () => setTimeout(async () => {
-    try {
-      const v = await call('update_check');
-      if (v) offer(v);
-    } catch { /* offline, or no release yet: try again next time */ }
-  }, 8000));
+    const check = async asked => {
+      show('Checking for updates…');
+      try {
+        const r = await call('update_check', { asked });
+        if (r.off) show('Automatic update checks are off', 'Check now', () => check(true));
+        else if (r.version) show(`Version ${r.version} is available`, 'Restart to update', () => get(r.version), true);
+        else show('Up to date', 'Check again', () => check(true));
+      } catch (e) { console.error(e); show('Couldn’t check for updates', 'Try again', () => check(true)); }
+    };
+    ver.textContent = 'Filebench'; call('plugin:app|version').then(v => { ver.textContent = 'Filebench ' + v; }).catch(() => { });
+    show('', 'Check for updates', () => { clearTimeout(soon); check(true); }); const soon = setTimeout(() => check(false), 8000);
+  });
 })();

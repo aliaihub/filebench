@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Updates are hard to miss now.** The offer stays under the header until you choose **Restart to update** or **Later**. Before, it was gone after six seconds.
+- **See your version, and whether there’s a newer one.** A strip along the bottom of the window always shows both, and turns red when an update is ready. **Check again** looks right away. Before, the offer was a message that was gone after six seconds.
 
 ## 0.2.1
 

@@ -8,7 +8,7 @@ This page lists every time Filebench connects to the internet. If something isn'
 
 | When | Where to | What is sent | Can you turn it off? |
 | --- | --- | --- | --- |
-| A few seconds after the app opens | GitHub (`github.com/aliaihub/filebench/releases`) | A request for the latest version number. GitHub sees your IP address and the request, as with any download. No file, file name or usage data is sent. | Yes. Updates are only offered, never installed without your click. |
+| A few seconds after the app opens, and when you click **Check again** or **Check now** at the bottom of the window | GitHub (`github.com/aliaihub/filebench/releases`) | A request for the latest version number. GitHub sees your IP address and the request, as with any download. No file, file name or usage data is sent. | Yes. Updates are only offered, never installed without your click. |
 | When you click **Restart to update** | GitHub | A download of the new installer. The app checks its signature before installing it. | Don't click it. |
 | Only when you confirm a download in the **AI** panel | GitHub (the AI engine) and Hugging Face (models) | A request for that one file. The site sees your IP address, as with any download. No file, file name or usage data is sent. The file is checked against its checksum before it's used. | Yes. Nothing downloads unless you confirm it, and the AI features are optional. |
 
@@ -29,7 +29,7 @@ That's all. In particular:
 - **Checking a message for a scam stays on your computer.** The message isn't kept or sent, and its links are never opened.
 - **The drag ring never goes online.** It only reads which files you've selected and writes a small note (`%USERPROFILE%\.filebench\inbox.json`) for the app.
 
-To stop the update check, create an empty file named `no-updates` in `%USERPROFILE%\.filebench`, for example by running this in PowerShell:
+To stop the check when the app opens, create an empty file named `no-updates` in `%USERPROFILE%\.filebench`, for example by running this in PowerShell:
 
 ```powershell
 New-Item "$env:USERPROFILE\.filebench\no-updates" -ItemType File

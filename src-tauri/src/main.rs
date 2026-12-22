@@ -389,16 +389,16 @@ fn mcp_add_claude() -> Result<usize, String> {
 // The one thing the app does online by itself: ask GitHub whether a newer version exists. The answer is
 // signed, and the app refuses an update whose signature doesn't match the key built into it.
 
-/// The newer version's number, or nothing when this is the latest.
+/// `version`: the newer version's number, or null when this is the latest. `off`: nothing was checked.
 #[tauri::command]
-async fn update_check(app: AppHandle) -> Result<Option<String>, String> {
+async fn update_check(app: AppHandle, asked: bool) -> Result<serde_json::Value, String> {
     use tauri_plugin_updater::UpdaterExt;
-    // an empty file named no-updates in ~/.filebench turns the check off
-    if ring_home().join("no-updates").exists() {
-        return Ok(None);
+    // an empty file named no-updates in ~/.filebench turns the check off, unless the person asks for one
+    if !asked && ring_home().join("no-updates").exists() {
+        return Ok(serde_json::json!({ "off": true }));
     }
     let update = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
-    Ok(update.map(|u| u.version))
+    Ok(serde_json::json!({ "version": update.map(|u| u.version) }))
 }
 
 /// Download the newer version, install it and restart.
