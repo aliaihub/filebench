@@ -8,7 +8,7 @@
 //! (NVIDIA, AMD or Intel) and falls back to the processor. It listens on 127.0.0.1 only, and is stopped
 //! with the app (a Windows job object makes sure of that even if the app crashes).
 //!
-//! Everything lives in ~/.filebench/ai, which copies of Filebench started by AI apps can see too.
+//! Everything lives in ~/.filebench/ai, which copies of Sheetring started by AI apps can see too.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -274,7 +274,7 @@ fn local() -> Result<reqwest::Client, String> {
 pub fn client() -> Result<reqwest::Client, String> {
     tls();
     reqwest::Client::builder()
-        .user_agent(concat!("Filebench/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Sheetring/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(20))
         .build()
         .map_err(|e| e.to_string())

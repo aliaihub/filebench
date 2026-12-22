@@ -1,7 +1,7 @@
 //! The app's side of the AI server (see mcp.rs).
 //!
 //! The app listens on a port on this computer only (127.0.0.1), and writes the port and a random key to
-//! ~/.filebench/bridge.json. The AI server (`filebench.exe --mcp`, started by an AI app) reads that file,
+//! ~/.filebench/bridge.json. The AI server (`sheetring.exe --mcp`, started by an AI app) reads that file,
 //! connects, and sends one request per connection as a line of JSON. The app passes it to the page,
 //! which runs the tool, saves the results and answers through `bridge_reply`.
 //!
@@ -101,7 +101,7 @@ fn handle(app: &AppHandle, key: &str, line: &str) -> String {
     let t0 = Instant::now();
     while !state.ready.load(Ordering::SeqCst) {
         if t0.elapsed() > Duration::from_secs(30) {
-            return fail("Filebench didn't finish starting");
+            return fail("Sheetring didn't finish starting");
         }
         std::thread::sleep(Duration::from_millis(100));
     }

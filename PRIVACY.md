@@ -1,8 +1,8 @@
-# What Filebench sends online
+# What Sheetring sends online
 
-Filebench works on your own computer. Your files, and anything taken from them, never leave it.
+Sheetring works on your own computer. Your files, and anything taken from them, never leave it.
 
-This page lists every time Filebench connects to the internet. If something isn't on this list, Filebench doesn't do it.
+This page lists every time Sheetring connects to the internet. If something isn't on this list, Sheetring doesn't do it.
 
 ## The Windows app
 
@@ -18,14 +18,14 @@ That's all. In particular:
 - **Fonts and helper libraries ship inside the app.** The app's security settings block it from loading anything from the web, so a page can't quietly fetch something either.
 - **Reading text and sorting documents stay on your computer.** *Read text in images & scans* and *Sort documents* use the text recognition built into Windows. No AI service is called and nothing is downloaded. Sorting uses written rules, and each result says which words decided it.
 - **Explaining a letter stays on your computer.** The letter is read by Windows and explained by the AI model on your computer. Neither the letter nor the explanation is sent anywhere.
-- **Reading aloud stays on your computer.** Filebench only uses voices installed on this computer. Windows can also offer online voices, which send the words to Microsoft; Filebench never uses those.
+- **Reading aloud stays on your computer.** Sheetring only uses voices installed on this computer. Windows can also offer online voices, which send the words to Microsoft; Sheetring never uses those.
 - **Your details for forms stay on your computer.** *Fill a form for me* keeps them in `%USERPROFILE%\.filebench\profile.json`, a plain file only you and the programs you run can read. Delete it to remove them. They're never sent anywhere.
 - **Your signature stays on your computer.** *Sign PDF* keeps it for next time only if you tick the box, inside the app's own storage on this computer. **Delete it from this computer** removes it. It's never sent anywhere.
 - **AI models run on your computer.** The AI engine listens on `127.0.0.1` only, so no other computer can reach it, and it never goes online. What you ask it, and the documents it reads, stay on the computer.
-- **The AI server stays on your computer.** When an AI app starts `filebench.exe --mcp`, it reaches the Filebench app over a connection that only this computer can open (`127.0.0.1`), protected by a random key. Filebench sends nothing anywhere. The AI app you connected sees the file paths it passes, the paths of the results, and any text a tool returns, and does with them whatever that app does. Check its own privacy policy.
-- **Filebench Pro licence keys are checked on your computer.** The key carries a digital signature the app checks by itself, so entering one sends nothing anywhere. It's kept in `%USERPROFILE%\.filebench\licence.txt`; the tool's **Remove the key from this computer** link deletes it.
-- **What Filebench Pro remembers stays on your computer**, in plain files in `%USERPROFILE%\.filebench` that you can delete: `trial.json` counts the files you saved with the free trial, by a fingerprint and never by name; `statement-rules.json` and `categories.json` hold the names and categories you chose; `client-now.json` says which client was open last.
-- **Client folders and the family binder stay on your computer.** They're ordinary folders, `%USERPROFILE%\Filebench Clients` and `%USERPROFILE%\Filebench Binder`, with copies of the files you add. They aren't locked: anyone who can use your Windows account can read them. Only a binder you save with a password is locked. Delete a folder to remove everything in it.
+- **The AI server stays on your computer.** When an AI app starts `sheetring.exe --mcp`, it reaches the Sheetring app over a connection that only this computer can open (`127.0.0.1`), protected by a random key. Sheetring sends nothing anywhere. The AI app you connected sees the file paths it passes, the paths of the results, and any text a tool returns, and does with them whatever that app does. Check its own privacy policy.
+- **Sheetring Pro licence keys are checked on your computer.** The key carries a digital signature the app checks by itself, so entering one sends nothing anywhere. It's kept in `%USERPROFILE%\.filebench\licence.txt`; the tool's **Remove the key from this computer** link deletes it.
+- **What Sheetring Pro remembers stays on your computer**, in plain files in `%USERPROFILE%\.filebench` that you can delete: `trial.json` counts the files you saved with the free trial, by a fingerprint and never by name; `statement-rules.json` and `categories.json` hold the names and categories you chose; `client-now.json` says which client was open last.
+- **Client folders and the family binder stay on your computer.** They're ordinary folders, `%USERPROFILE%\Sheetring Clients` and `%USERPROFILE%\Sheetring Binder`, with copies of the files you add. They aren't locked: anyone who can use your Windows account can read them. Only a binder you save with a password is locked. Delete a folder to remove everything in it.
 - **Checking a message for a scam stays on your computer.** The message isn't kept or sent, and its links are never opened.
 - **The drag ring never goes online.** It only reads which files you've selected and writes a small note (`%USERPROFILE%\.filebench\inbox.json`) for the app.
 
@@ -39,7 +39,7 @@ A switch in the app is planned.
 
 ## The Claude desktop app and the web version
 
-- The tools load their helper libraries from the `lib/` folder that ships with Filebench. If a build is missing that folder, they fall back to the same pinned versions on jsDelivr or cdnjs.
+- The tools load their helper libraries from the `lib/` folder that ships with Sheetring. If a build is missing that folder, they fall back to the same pinned versions on jsDelivr or cdnjs.
 - The page loads the Inter fonts from Google Fonts.
 - Files are processed in the page. Nothing is uploaded.
 

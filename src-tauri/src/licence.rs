@@ -1,8 +1,8 @@
-// Filebench Pro licence keys, checked on this computer. Nothing goes online.
+// Sheetring Pro licence keys, checked on this computer. Nothing goes online.
 //
 // A key looks like FB1.<details>.<signature>, both parts in URL-safe base64. The details are a little JSON:
 //   {"v":1,"id":"k7f3…","to":"Sam Lee","ed":"pro","at":"2026-12-19"}
-// and the signature is an Ed25519 signature of exactly those bytes. Only the person who sells Filebench Pro
+// and the signature is an Ed25519 signature of exactly those bytes. Only the person who sells Sheetring Pro
 // has the private half of the signing key; the public half is below, so anyone can check a key but nobody
 // else can make one. The key is kept in ~/.filebench/licence.txt.
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -30,7 +30,7 @@ pub struct Licence {
     pub at: String,
 }
 
-const NOT_A_KEY: &str = "That isn’t a Filebench licence key. Check that you copied all of it, from FB1. to the end.";
+const NOT_A_KEY: &str = "That isn’t a Sheetring licence key. Check that you copied all of it, from FB1. to the end.";
 
 pub fn check_with(key: &str, public: &[u8; 32]) -> Result<Licence, String> {
     // keys pasted from an email may be broken over lines or have spaces around them
@@ -116,7 +116,7 @@ mod tests {
         assert!(check_with(&make(&other, details), &public).is_err());
         // not a key at all
         for junk in ["", "hello", "FB1.abc", "FB2.a.b", &format!("{key}.x")] {
-            assert!(check_with(junk, &public).unwrap_err().contains("isn’t a Filebench licence key"), "{junk}");
+            assert!(check_with(junk, &public).unwrap_err().contains("isn’t a Sheetring licence key"), "{junk}");
         }
     }
 

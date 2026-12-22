@@ -1,7 +1,7 @@
-// Filebench UI: navigation, home, palette and the three tool runners (files, text, custom).
+// Sheetring UI: navigation, home, palette and the three tool runners (files, text, custom).
 {
   const F = FB, E = F.esc, $ = (s, r = document) => r.querySelector(s);
-  const pro = t => t.pro ? ' <em class="pro">Pro</em>' : '';   // Filebench Pro tools carry a label
+  const pro = t => t.pro ? ' <em class="pro">Pro</em>' : '';   // Sheetring Pro tools carry a label
   const CATS = [['video', 'Video', 'Compress, convert, cut and caption'], ['audio', 'Audio', 'Convert, trim, clean and level'], ['image', 'Images', 'Shrink, resize, redact and polish'], ['pdf', 'PDF', 'Merge, sign, protect and organize'], ['text', 'Text', 'Count, compare and tidy'], ['dev', 'Developer', 'Format, decode, hash and generate'], ['files', 'Files', 'Zip, rename and de-duplicate']];
   const tools = F.tools, byId = Object.fromEntries(tools.map(t => [t.id, t]));
   const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('fb.' + k)) ?? d; return Array.isArray(d) && !Array.isArray(v) ? d : v; } catch { return d; } }, set(k, v) { try { localStorage.setItem('fb.' + k, JSON.stringify(v)); } catch { } } };
@@ -85,7 +85,7 @@
     .sort((a, b) => (a.accept === '*/*') - (b.accept === '*/*'));
 
   // ---------- desktop or window ----------
-  // Filebench is a desktop app. `mode` is 'app' in its installed window, 'web' anywhere else, 'wait' while we find out.
+  // Sheetring is a desktop app. `mode` is 'app' in its installed window, 'web' anywhere else, 'wait' while we find out.
   let mode = window.claude?.use ? 'wait' : 'web';
   const desk = { d: null, disk: false };   // d: the desktop API (in 'web' mode it holds only install); disk: results save straight to Downloads
   const webOk = () => { try { return sessionStorage.getItem('fb.webok') === '1'; } catch { return false; } };
@@ -96,13 +96,13 @@
   async function installState() { try { return await desk.d?.install?.state() || 'unavailable'; } catch { return 'unavailable'; } }
   async function doInstall() {
     const s = await installState(), i = desk.d?.install;
-    if (s === 'unavailable' || !i) return F.toast('Open this page in the Claude desktop app to install Filebench.');
+    if (s === 'unavailable' || !i) return F.toast('Open this page in the Claude desktop app to install Sheetring.');
     try { const r = await (s === 'installed' && i.open ? i.open() : i.request()); if (r === 'failed') F.toast('Claude couldn’t install it. Try again from the page’s menu.'); }
     catch (e) { F.toast('Could not install: ' + e.message); }
   }
   addEventListener('click', e => { if (e.target.closest('[data-install]')) { e.preventDefault(); doInstall(); } });
   // a slim line on every screen of the window version
-  const webBar = () => mode !== 'web' ? '' : `<div class="webbar"><span>You’re using Filebench in a window. The desktop app adds the drag ring around files on your desktop and saves straight to your Downloads folder.</span>${desk.d?.install ? '<button class="btn" data-install>Get the app</button>' : ''}</div>`;
+  const webBar = () => mode !== 'web' ? '' : `<div class="webbar"><span>You’re using Sheetring in a window. The desktop app adds the drag ring around files on your desktop and saves straight to your Downloads folder.</span>${desk.d?.install ? '<button class="btn" data-install>Get the app</button>' : ''}</div>`;
 
   // Plain words for the common tools: [what it does, one short line]. The short line is on the main window; with bigger text
   // the plain name replaces the tool's name too. Search looks through both. A tool can bring its own with plain: [...].
@@ -142,7 +142,7 @@
   // the first question
   function askHome(again) {
     const pick = [...SETS, { k: 'all', l: 'Show me everything', s: `All ${tools.length} tools on one page`, c: 'recipe' }];
-    $('#main').innerHTML = `${webBar()}<div id="setup"></div><section class="ask"><h1>What will you use Filebench for?</h1><p class="lead">${again ? 'This replaces the tools on your main window.' : 'Pick the closest one. You can add more tools later, and every other tool stays one click away.'}${again ? ' <a href="#">Cancel</a>' : ''}</p>
+    $('#main').innerHTML = `${webBar()}<div id="setup"></div><section class="ask"><h1>What will you use Sheetring for?</h1><p class="lead">${again ? 'This replaces the tools on your main window.' : 'Pick the closest one. You can add more tools later, and every other tool stays one click away.'}${again ? ' <a href="#">Cancel</a>' : ''}</p>
       <div class="tgrid">${pick.map(s => `<button class="task" data-set="${s.k}">${ico(s.c)}<b>${E(s.l)}</b><span>${E(s.s)}</span></button>`).join('')}</div></section><div id="sugg"></div>`;
     $('.ask .tgrid').onclick = e => {
       const k = e.target.closest('[data-set]')?.dataset.set; if (!k) return;
@@ -180,7 +180,7 @@
   // every tool, with a star to keep it on the main window. With edit: also what's on the main window now, and its order
   const catGrid = ([c, name, blurb], ts, stars) => `<section class="cat" id="cat-${c}"><h2>${ico(c)}${name}<small>${ts.length} tools · ${blurb}</small></h2><div class="grid">${ts.map(t => { const a = `<a href="#${t.id}"><b>${E(t.name)}${pro(t)}</b><span>${E(t.d)}</span></a>`; return stars ? `<div class="pinned" data-t="${t.id}">${a}<button class="pin" data-pin="${t.id}">★</button></div>` : a; }).join('')}</div></section>`;
   function allTools(edit) {
-    view = edit ? '#choose' : '#all'; document.title = (edit ? 'Choose your tools' : 'All tools') + ' · Filebench'; homeFiles = []; dropTo = null;
+    view = edit ? '#choose' : '#all'; document.title = (edit ? 'Choose your tools' : 'All tools') + ' · Sheetring'; homeFiles = []; dropTo = null;
     const cats = [['recipe', 'Recipes', 'Several tools in a row, in one go'], ...CATS], of = c => c === 'recipe' ? recipes().map(x => tool(x.id)).filter(Boolean) : tools.filter(t => t.cat === c);
     $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${edit ? 'Choose your tools' : 'All tools'}</div><div class="thead"><h1>${edit ? 'Choose your tools' : 'All tools'}</h1><a href="${edit ? '#' : '#choose'}" class="btn ${edit ? 'pri' : ''}">${edit ? 'Done' : 'Choose your tools'}</a></div>
       ${edit ? `<section class="box now"><div class="thead"><h3>On your main window</h3><span><button class="link" data-x="again">Start over</button> <button class="link" data-x="clear">Remove all</button></span></div><ol id="now"></ol>
@@ -218,13 +218,14 @@
     marks(); side(); window.scrollTo(0, 0);
   }
 
-  // ---------- saved files: what's in Downloads\Filebench now, newest first. Nothing else is kept about them ----------
+  // ---------- saved files: what's in Downloads\Sheetring now, newest first. Nothing else is kept about them ----------
   const canList = () => !!window.FBDesktop?.fs?.list;
   async function savedFiles() {
-    view = '#saved'; document.title = 'Saved files · Filebench'; homeFiles = []; dropTo = null; side(); window.scrollTo(0, 0);
-    const D = window.FBDesktop, M = $('#main'), root = '~/Downloads/Filebench';
-    M.innerHTML = '<div class="crumb"><a href="#">Home</a> / Saved files</div><div class="thead"><h1>Saved files</h1></div><p class="lead">Everything you save goes to the Filebench folder inside Downloads. The newest files are first.</p><div id="saved"></div>';
-    let list = [], base = ''; try { [list, base] = await Promise.all([D.fs.list(root, { depth: 4 }), D.fs.realpath(root)]); } catch { /* nothing saved yet: the folder isn't there */ }
+    view = '#saved'; document.title = 'Saved files · Sheetring'; homeFiles = []; dropTo = null; side(); window.scrollTo(0, 0);
+    const D = window.FBDesktop, M = $('#main');
+    M.innerHTML = '<div class="crumb"><a href="#">Home</a> / Saved files</div><div class="thead"><h1>Saved files</h1></div><p class="lead">Everything you save goes to the Sheetring folder inside Downloads. The newest files are first.</p><div id="saved"></div>';
+    const list = [];   // Downloads\Filebench holds what was saved before the app was renamed
+    for (const root of ['~/Downloads/Sheetring', '~/Downloads/Filebench']) try { const [l, base] = await Promise.all([D.fs.list(root, { depth: 4 }), D.fs.realpath(root)]); list.push(...l.map(f => ({ ...f, base }))); } catch { /* nothing saved there */ }
     const box = $('#saved'); if (view !== '#saved' || !box) return;
     list.sort((a, b) => b.modified - a.modified);
     const day = ms => { const d = new Date(ms), now = new Date(), n = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 864e5); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }); };
@@ -234,7 +235,7 @@
       box.querySelector('[data-x=more]')?.remove();
       for (const f of part) {
         const d = day(f.modified); if (d !== last) { last = d; box.insertAdjacentHTML('beforeend', `<h2>${E(d)}</h2><ul class="slist"></ul>`); ul = box.lastElementChild; }
-        const path = base + f.path.slice(base.length), sub = path.slice(base.length + 1, -f.name.length - 1), li = document.createElement('li');
+        const base = f.base, path = base + f.path.slice(base.length), sub = path.slice(base.length + 1, -f.name.length - 1), li = document.createElement('li');
         li.innerHTML = `<button class="sname" type="button" data-x="open">${E(f.name)}</button><span class="hint">${sub ? E(sub) + ' · ' : ''}${F.size(f.size)} · ${E(new Date(f.modified).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}</span><button class="btn" type="button" data-x="show" aria-label="Show ${E(f.name)} in its folder">Show in folder</button>`;
         li.dataset.p = path; ul.append(li);
       }
@@ -261,7 +262,7 @@
   // ---------- home ----------
   let homeFiles = [];
   function home() {
-    view = null; document.title = 'Filebench'; homeFiles = []; dropTo = null;
+    view = null; document.title = 'Sheetring'; homeFiles = []; dropTo = null;
     if (mode === 'web' && !webOk()) return landing();
     if (look !== 'all') { if (look === 'mine') { myHome(); wireHome(); } else askHome(); takePending(); setupCard(); side(); return; }
     const fav = mine(), rec = store.get('rec', []).map(tool).filter(Boolean);
@@ -305,16 +306,16 @@
   // outside the desktop app: say what it is and offer to install it
   async function landing() {
     $('#main').innerHTML = `<section class="land"><span class="mark big" aria-hidden="true"></span>
-      <h1>Filebench is a desktop app.</h1>
+      <h1>Sheetring is a desktop app.</h1>
       <p>${tools.length} tools for video, audio, photos, PDFs and text that run on your own computer. Install it from the Claude desktop app and it gets its own window, saves straight to your Downloads folder and, on Windows, pops the right tools up around any file you drag.</p>
-      <div class="go"><button class="btn pri" id="inst" data-install hidden>Install Filebench</button><span class="hint" id="instmsg"></span></div>
+      <div class="go"><button class="btn pri" id="inst" data-install hidden>Install Sheetring</button><span class="hint" id="instmsg"></span></div>
       <ul class="lfeat"><li><b>Drag ring</b><span>Start dragging a file on your desktop or in File Explorer and the tools for it appear around the cursor.</span></li><li><b>Nothing uploaded</b><span>Video, photos and PDFs are processed on your computer, offline-friendly.</span></li><li><b>Recipes</b><span>Chain tools once, then rerun the whole chain with one drop.</span></li></ul>
       <p class="hint"><a href="#" id="webok">Use it in this window for now</a></p></section>`;
     $('#webok').onclick = e => { e.preventDefault(); try { sessionStorage.setItem('fb.webok', '1'); } catch { } home(); };
     side();
     const s = await installState(), b = $('#inst'), m = $('#instmsg'); if (!b) return;
     if (s === 'available') b.hidden = false;
-    else if (s === 'installed') { b.hidden = false; b.textContent = 'Open Filebench'; m.textContent = 'It’s already installed on this computer.'; }
+    else if (s === 'installed') { b.hidden = false; b.textContent = 'Open Sheetring'; m.textContent = 'It’s already installed on this computer.'; }
     else m.textContent = 'To install it, open this page in the Claude desktop app.';
   }
 
@@ -338,7 +339,7 @@
   // ---------- tool page ----------
   const starText = on => `<span aria-hidden="true">${on ? '★</span><span class="sl">On my main window' : '☆</span><span class="sl">Add to main window'}</span>`;
   function open(t) {
-    view = t.id; document.title = t.name + ' · Filebench';
+    view = t.id; document.title = t.name + ' · Sheetring';
     const rec = store.get('rec', []).filter(x => x !== t.id); rec.unshift(t.id); store.set('rec', rec.slice(0, 8));
     const fav = store.get('fav', []).includes(t.id), cat = CATS.find(c => c[0] === t.cat) || ['recipe', 'Recipes'];
     $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${cat[1]}</div><div class="th">${ico(t.cat)}<h1>${E(nameOf(t))}${pro(t)}</h1>${t.user ? '<button class="btn" id="rdel">Delete recipe</button>' : ''}<button class="star ${fav ? 'on' : ''}" id="star" aria-pressed="${fav}" aria-label="Keep on my main window">${starText(fav)}</button></div><p class="lead">${E(t.d)}</p>${webBar()}<div id="tool"></div>`;
@@ -695,7 +696,7 @@
   const showRing = (items, x, y, o = {}) => {
     const fl = false, ring = ringFor(items), W = innerWidth, H = innerHeight, cur = !fl && view && byId[view];
     const fits = !fl && !!(dropTo && (!cur || cur.kind === 'text' || !cur.accept || !items.length || items.some(i => !i.type && !i.name) || items.every(i => accepts(cur, i))));
-    const here = o.hub || (fl ? 'Open Filebench' : fits && cur ? (cur.kind === 'text' ? 'Open in ' : 'Add to ') + cur.name : 'Show all tools');
+    const here = o.hub || (fl ? 'Open Sheetring' : fits && cur ? (cur.kind === 'text' ? 'Open in ' : 'Add to ') + cur.name : 'Show all tools');
     const r1 = o.R ? RG.r1 : Math.round(Math.min(230, Math.max(175, Math.min(W, H) / 2.7))), r0 = o.R ? RG.r0 : 80;
     const small = !o.R && (W < 2 * r1 + 40 || H < 2 * r1 + 40);
     const cx = o.R ? x : Math.min(Math.max(x || W / 2, r1 + 16), W - r1 - 16), cy = o.R ? y : Math.min(Math.max(y || H / 2, r1 + 16), H - r1 - 16);
@@ -747,8 +748,8 @@
 
   // ---------- the desktop drag ring (Windows) ----------
   // The ring is a small program of its own (ring.cs), built on this computer by Windows' own C# compiler and started
-  // with Windows, so it works whether or not Filebench is open and needs nothing from Claude once it is set up.
-  // When a file is dropped on one of its tools it writes ~/.filebench/inbox.json and opens Filebench, which picks it up here.
+  // with Windows, so it works whether or not Sheetring is open and needs nothing from Claude once it is set up.
+  // When a file is dropped on one of its tools it writes ~/.filebench/inbox.json and opens Sheetring, which picks it up here.
   const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif', svg: 'image/svg+xml', heic: 'image/heic', tif: 'image/tiff', tiff: 'image/tiff',
     mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo', wmv: 'video/x-ms-wmv',
     mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac',
@@ -756,7 +757,7 @@
   const itemOf = n => { const i = n.lastIndexOf('.'), e = i > 0 ? n.slice(i + 1).toLowerCase() : ''; return { name: n, type: MIME[e] || (e ? 'application/octet-stream' : '') }; };
   const flag = { get: k => { try { return localStorage.getItem('fb.' + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('fb.' + k) : localStorage.setItem('fb.' + k, v); } catch { } } };
   const nop = () => { };
-  const RING_VERSION = '3';   // raise when ring.cs changes, so installed rings rebuild themselves
+  const RING_VERSION = '4';   // raise when ring.cs changes, so installed rings rebuild themselves
   const ring = {
     on: () => flag.get('ring') === 'on',
     dir: null,
@@ -815,7 +816,7 @@
         this.listen();
       } catch (e) { if (loud) F.toast('Couldn’t set up the drag ring: ' + e.message.replace(/^[A-Z]+: /, '')); }
     },
-    // an older ring from an earlier Filebench: rebuild it quietly
+    // an older ring from an earlier Sheetring: rebuild it quietly
     async update() {
       const v = await desk.d.fs.readFile((await this.home()) + '\\version', 'utf8').catch(() => '');
       if (v.trim() !== RING_VERSION) await this.build();
@@ -860,7 +861,7 @@
     x.fillStyle = '#fff'; x.fillRect(52, 150, 152, 14); x.fillStyle = '#0b0c0d'; x.fillRect(52, 164, 152, 32);
     return c.toDataURL('image/png');
   }
-  // Once Filebench may read files: find a ring that is already installed, keep its tools current, and watch for drops.
+  // Once Sheetring may read files: find a ring that is already installed, keep its tools current, and watch for drops.
   async function ready() {
     if (!desk.win || !desk.disk) return;
     if (!ring.on()) { try { if (await desk.d.fs.exists((await ring.home()) + '\\FilebenchRing.exe')) flag.set('ring', 'on'); } catch { } }
@@ -877,11 +878,11 @@
     if (ring.on()) {
       if (desk.disk) return;
       // after an update Claude asks once more before the app may read files; the ring itself keeps running
-      h = `<div class="sx"><b>Open files from the drag ring</b><span>The ring is running. Filebench was updated, so Claude needs your OK once more before it can open the files you drop on the ring.</span></div>
+      h = `<div class="sx"><b>Open files from the drag ring</b><span>The ring is running. Sheetring was updated, so Claude needs your OK once more before it can open the files you drop on the ring.</span></div>
         <div class="go"><button class="btn pri" data-s="allow">Allow</button></div>`;
     } else {
       if (flag.get('setup') === 'later' || ((look == null || simple) && !askRing)) return;   // one question at a time, and nothing extra in simple mode
-      h = `<div class="sx"><b>Turn on the drag ring</b><span>Drag any file on your desktop, and the tools for it appear around it. It starts with Windows and works even when Filebench is closed.</span></div>
+      h = `<div class="sx"><b>Turn on the drag ring</b><span>Drag any file on your desktop, and the tools for it appear around it. It starts with Windows and works even when Sheetring is closed.</span></div>
         <div class="go"><button class="btn pri" data-s="on">Turn it on</button><button class="btn" data-s="later">Not now</button></div>`;
     }
     host.innerHTML = `<section class="setup"><div class="ringart" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>${h}</section>`;
@@ -915,7 +916,7 @@
     let d = null;
     if (window.claude?.use) d = await Promise.race([window.claude.use('desktop').catch(() => null), new Promise(r => setTimeout(() => r(null), 8000))]);
     desk.d = d;
-    if (!d?.window) {   // a browser, the artifact panel or a phone: Filebench is offered as a desktop app here
+    if (!d?.window) {   // a browser, the artifact panel or a phone: Sheetring is offered as a desktop app here
       mode = 'web';
       const s = await installState(), b = $('#install');
       if (s === 'available' || s === 'installed') { b.hidden = false; b.textContent = s === 'installed' ? 'Open the app' : 'Install the app'; b.dataset.install = ''; }
@@ -929,7 +930,7 @@
     try { const { applied } = await d.window.getOptions(); if (applied.frame === false || applied.transparent || applied.alwaysOnTop) { await d.window.setOptions({ width: 1180, height: 800 }); return; } } catch { }
     desk.win = (await d.os.platform().catch(() => '')) === 'win32';
     if (desk.win) {
-      // On Windows Filebench asks for full access as it opens (Claude asks again only after an update), so files
+      // On Windows Sheetring asks for full access as it opens (Claude asks again only after an update), so files
       // dropped on the ring open without an extra click. A "Don't allow" is kept, and then it never asks here.
       let st = ''; for (let i = 0; i < 6; i++) { st = await d.permissions.state('full-access').catch(() => ''); if (st && st !== 'unavailable') break; await new Promise(r => setTimeout(r, 700)); }
       if (st === 'prompt' && document.visibilityState === 'visible') await d.permissions.request(['full-access']).catch(nop);

@@ -6,7 +6,7 @@
 
   // ---------- text ----------
   T({ id: 'word-counter', cat: 'text', name: 'Word counter', d: 'Words, characters, sentences, paragraphs, reading time and your most-used words, as you type.', kw: 'count characters length essay', ph: 'Paste or type your text…',
-    sample: 'Filebench runs every tool on your own computer. Drop a file in, choose a few options and press Start. Nothing is uploaded, so it works for private documents too.',
+    sample: 'Sheetring runs every tool on your own computer. Drop a file in, choose a few options and press Start. Nothing is uploaded, so it works for private documents too.',
     fn(t) {
       // letters with their vowel signs; an apostrophe, hyphen or decimal point only counts inside a word
       const seg = new Intl.Segmenter(undefined, { granularity: 'word' });
@@ -86,7 +86,7 @@
     } });
 
   // ---------- developer ----------
-  T({ id: 'json-formatter', cat: 'dev', name: 'JSON formatter', d: 'Pretty-print, minify, sort and validate JSON, with the line and column of any mistake.', kw: 'json pretty print validate lint minify', ph: 'Paste JSON…', sample: '{"name":"Filebench","version":2,"private":true,"tags":["video","pdf"],"limits":{"upload":null}}',
+  T({ id: 'json-formatter', cat: 'dev', name: 'JSON formatter', d: 'Pretty-print, minify, sort and validate JSON, with the line and column of any mistake.', kw: 'json pretty print validate lint minify', ph: 'Paste JSON…', sample: '{"name":"Sheetring","version":2,"private":true,"tags":["video","pdf"],"limits":{"upload":null}}',
     opts: [{ k: 'm', l: 'Output', t: 'sel', v: '2', o: [['2', 'Pretty (2 spaces)'], ['4', 'Pretty (4 spaces)'], ['t', 'Pretty (tabs)'], ['0', 'Minified']] }, { k: 'sort', l: 'Sort keys', t: 'chk', v: false }],
     fn(t, o) {
       t = t.replace(/^\uFEFF/, ''); if (!t.trim()) return '';
@@ -104,7 +104,7 @@
     const val = () => { ws(); const c = t[i]; if (c === '"') return str(); if (c === '[') return list(']', val); if (c === '{') return list('}', () => { if (t[i] !== '"') bad(t[i] === "'" ? 'JSON needs double quotes ("), not single ones.' : `a name in double quotes should be here, but ${here()}.`); str(); ws(); if (t[i] !== ':') bad(`a colon (:) should be here, but ${here()}.`); i++; val(); }); plain.lastIndex = i; if (plain.test(t)) { i = plain.lastIndex; return; } bad(c === "'" ? 'JSON needs double quotes ("), not single ones.' : `a value should be here, but ${here()}.`); };
     try { val(); ws(); if (i < t.length) bad(`the JSON is finished, but ${here()} after it.`); } catch (e) { if (e?.m) return e; } return { i, m: 'this is not valid JSON.' };
   }
-  T({ id: 'base64', cat: 'dev', name: 'Base64 encode / decode', d: 'Encode or decode Base64 text, with URL-safe and line-wrap options. Handles any language.', kw: 'base64 encode decode b64', ph: 'Text or Base64…', sample: 'Hello, Filebench! 👋',
+  T({ id: 'base64', cat: 'dev', name: 'Base64 encode / decode', d: 'Encode or decode Base64 text, with URL-safe and line-wrap options. Handles any language.', kw: 'base64 encode decode b64', ph: 'Text or Base64…', sample: 'Hello, Sheetring! 👋',
     opts: [{ k: 'dir', l: 'Direction', t: 'sel', v: 'enc', o: [['enc', 'Encode'], ['dec', 'Decode']] }, { k: 'url', l: 'URL-safe alphabet', t: 'chk', v: false }, { k: 'wrap', l: 'Wrap at 76 characters', t: 'chk', v: false }],
     fn(t, o) {
       if (o.dir === 'enc') { let s = b64(new TextEncoder().encode(t)); if (o.url) s = s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return o.wrap ? s.replace(/.{76}/g, '$&\n') : s; }

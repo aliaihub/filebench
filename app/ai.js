@@ -3,7 +3,7 @@
 // "AI on this computer": the model manager. Nothing downloads until the person says yes to a box that
 // names the file, its size, where it comes from and its licence. Downloads, checksums and the engine
 // are in src-tauri/src/ai.rs.
-// "Use Filebench from AI apps": the setup steps from app/bridge.js.
+// "Use Sheetring from AI apps": the setup steps from app/bridge.js.
 //
 // FB.ai is what features use: FB.ai.ready() and FB.ai.ask(prompt, { system }).
 (() => {
@@ -80,7 +80,7 @@
     if (!status) { box.innerHTML = '<p class="err">Couldn’t read the AI models.</p>'; return; }
     const s = status, models = s.items.filter(i => i.kind === 'model'), eng = s.items.find(i => i.kind === 'engine');
     const any = models.some(i => i.installed) && eng.installed;
-    box.innerHTML = `<p>Optional. Download the AI engine and one model once, and Filebench’s AI features work on this computer, even offline. Your files never leave it.</p>
+    box.innerHTML = `<p>Optional. Download the AI engine and one model once, and Sheetring’s AI features work on this computer, even offline. Your files never leave it.</p>
       <p class="hint">${E(machine(s))}</p>${confirmBox(s)}
       <ul class="ailist">${[eng, ...models].map(i => row(i, s)).join('')}</ul>
       ${any ? `<h4>Try it</h4><div class="aitry"><textarea id="aiq" rows="2" placeholder="Ask anything, e.g. explain what a notice of assessment is, in two sentences.">${E(el.querySelector('#aiq')?.value || '')}</textarea><div class="go"><button class="btn pri" data-a="try">Ask</button></div><div id="aians" class="res" aria-live="polite">${el.dataset.ans || ''}</div></div>` : ''}`;
@@ -124,7 +124,7 @@
       if (!q) return;
       b.disabled = true; out.textContent = 'Thinking… (the first answer takes longer while the model loads)';
       try {
-        const r = await A.chat([{ role: 'system', content: 'You are a helpful assistant inside Filebench, a file tools app. Answer briefly and plainly.' }, { role: 'user', content: q }], { maxTokens: 400 });
+        const r = await A.chat([{ role: 'system', content: 'You are a helpful assistant inside Sheetring, a file tools app. Answer briefly and plainly.' }, { role: 'user', content: q }], { maxTokens: 400 });
         const speed = r.tokens_per_second ? ` · about ${Math.round(r.tokens_per_second * 0.75)} words a second` : '';
         el.dataset.ans = `${E(r.text)}<p class="hint">${E(status.items.find(i => i.id === r.model)?.name || r.model)} · ${r.seconds.toFixed(1)} s${speed}</p>`;
         out.innerHTML = el.dataset.ans;
@@ -145,7 +145,7 @@
     el = document.createElement('div'); el.id = 'aipop'; el.className = 'pal';
     el.innerHTML = `<div class="palbox diagbox" role="dialog" aria-label="AI"><h2>AI</h2>
       <h3>AI on this computer</h3><div id="aimodels"><p class="hint">Looking…</p></div>
-      <h3>Use Filebench from AI apps</h3><div id="aiapps"></div>
+      <h3>Use Sheetring from AI apps</h3><div id="aiapps"></div>
       <div class="go"><button class="btn pri" data-a="x">Close</button></div></div>`;
     document.body.append(el);
     const me = el;
@@ -163,7 +163,7 @@
 
   const ring = document.getElementById('ringbtn');
   if (ring) {
-    const b = document.createElement('button'); b.id = 'aibtn'; b.className = 'ghost'; b.textContent = 'AI'; b.title = 'AI on this computer, and using Filebench from AI apps';
+    const b = document.createElement('button'); b.id = 'aibtn'; b.className = 'ghost'; b.textContent = 'AI'; b.title = 'AI on this computer, and using Sheetring from AI apps';
     b.onclick = panel; ring.before(b);
   }
 })();

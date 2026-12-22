@@ -124,7 +124,7 @@
   const csvCell = s => /[",\n]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : String(s);
   F.add({
     id: 'sort-documents', cat: 'files', name: 'Sort documents',
-    d: 'Drop a pile of scans and PDFs. Filebench works out what each one is (passport, pay stub, lease, bill…), finds its dates, and sorts them into named folders. All on your computer.',
+    d: 'Drop a pile of scans and PDFs. Sheetring works out what each one is (passport, pay stub, lease, bill…), finds its dates, and sorts them into named folders. All on your computer.',
     kw: 'organize organise classify paperwork identify passport bill statement lease receipt folders rename', accept: IMG + ',' + PDF, multi: true, all: true, min: 1,
     opts: [{ k: 'rename', l: 'File names', t: 'sel', v: 'yes', o: [['yes', 'Add the kind and date'], ['no', 'Keep the original names']] }],
     async run(files, o, p) {

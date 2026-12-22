@@ -1,8 +1,8 @@
 {
-  "name": "filebench",
+  "name": "sheetring",
   "private": true,
-  "version": "0.2.2",
-  "description": "Filebench as a standalone desktop app (Tauri).",
+  "version": "0.3.0",
+  "description": "Sheetring as a standalone desktop app (Tauri).",
   "scripts": {
     "web": "node scripts/build-web.mjs",
     "dev": "tauri dev",

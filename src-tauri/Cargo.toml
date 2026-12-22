@@ -1,6 +1,6 @@
 [package]
-name = "filebench"
-version = "0.2.2"
+name = "sheetring"
+version = "0.3.0"
 description = "Private file tools that run on your own computer"
 license = "MIT"
 edition = "2021"

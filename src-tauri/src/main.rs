@@ -1,4 +1,4 @@
-// Filebench as a standalone desktop app.
+// Sheetring as a standalone desktop app.
 //
 // The window shows the same pages as the Claude app (built into ../dist by scripts/build-web.mjs).
 // This file gives those pages what the Claude app used to: reading and saving files, the home folder,
@@ -193,13 +193,14 @@ fn show_in_folder(path: String) -> Result<(), String> {
     r.map(|_| ()).map_err(err)
 }
 
-/// Open a saved result in the program the person uses for it. Only files Filebench saved (Downloads\\Filebench), and only
+/// Open a saved result in the program the person uses for it. Only files the app saved (Downloads\\Sheetring, or
+/// Downloads\\Filebench from before it was renamed), and only
 /// documents, pictures, sound and video: never something that would run.
 #[tauri::command]
 fn open_saved(path: String) -> Result<(), String> {
     let p = plain(fs::canonicalize(expand(&path)).map_err(err)?);
-    let root = plain(fs::canonicalize(home().join("Downloads").join("Filebench")).map_err(err)?);
-    if !can_open(&p, &root) {
+    let ours = ["Sheetring", "Filebench"].iter().filter_map(|n| fs::canonicalize(home().join("Downloads").join(n)).ok());
+    if !ours.map(plain).any(|root| can_open(&p, &root)) {
         return Err("EPERM: this kind of file can only be shown in its folder".into());
     }
     #[cfg(windows)]
@@ -337,7 +338,7 @@ fn claude_configs() -> Vec<PathBuf> {
     found
 }
 
-/// Add Filebench to one Claude settings file, keeping everything else in it. A copy of the old file is
+/// Add Sheetring to one Claude settings file, keeping everything else in it. A copy of the old file is
 /// kept next to it.
 fn add_to_config(path: &std::path::Path, exe: &str) -> Result<(), String> {
     use serde_json::{json, Value};
@@ -351,13 +352,26 @@ fn add_to_config(path: &std::path::Path, exe: &str) -> Result<(), String> {
         return Err(format!("{} isn't a settings object, so it was left alone.", path.display()));
     }
     if path.exists() {
-        let _ = fs::copy(path, path.with_extension("json.before-filebench"));
+        let _ = fs::copy(path, path.with_extension("json.before-sheetring"));
     }
     if !cfg["mcpServers"].is_object() {
         cfg["mcpServers"] = json!({});
     }
-    cfg["mcpServers"]["filebench"] = json!({ "command": exe, "args": ["--mcp"] });
+    cfg["mcpServers"].as_object_mut().unwrap().remove(OLD_NAME);
+    cfg["mcpServers"]["sheetring"] = json!({ "command": exe, "args": ["--mcp"] });
     fs::write(path, serde_json::to_string_pretty(&cfg).unwrap()).map_err(err)
+}
+
+/// The app's name in Claude's settings before it was renamed.
+const OLD_NAME: &str = "filebench";
+
+/// Someone added the app to Claude under its old name, and the program that entry starts is gone: point it here.
+/// Settings without such an entry are left alone.
+fn renamed_in_config(path: &std::path::Path, exe: &str) -> bool {
+    let old = fs::read_to_string(path).ok().and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok());
+    let command = old.as_ref().and_then(|v| v["mcpServers"][OLD_NAME]["command"].as_str()).unwrap_or("");
+    let ours = command.to_lowercase().ends_with(r"\filebench\filebench.exe");
+    ours && !Path::new(command).exists() && add_to_config(path, exe).is_ok()
 }
 
 /// What the setup screen needs: this program's path, and whether Claude desktop is installed.
@@ -366,12 +380,12 @@ fn mcp_setup() -> serde_json::Value {
     let exe = std::env::current_exe().map(plain).unwrap_or_default();
     let configs = claude_configs();
     let added = configs.iter().any(|p| {
-        fs::read_to_string(p).ok().and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok()).map_or(false, |v| v["mcpServers"]["filebench"].is_object())
+        fs::read_to_string(p).ok().and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok()).map_or(false, |v| v["mcpServers"]["sheetring"].is_object())
     });
     serde_json::json!({ "exe": exe, "claude": !configs.is_empty(), "added": added })
 }
 
-/// Add Filebench to Claude desktop's settings.
+/// Add Sheetring to Claude desktop's settings.
 #[tauri::command]
 fn mcp_add_claude() -> Result<usize, String> {
     let exe = std::env::current_exe().map(plain).map_err(err)?;
@@ -454,7 +468,11 @@ fn main() {
             let dir = ring_home();
             let _ = fs::create_dir_all(&dir);
             if let Ok(exe) = std::env::current_exe() {
-                let _ = fs::write(dir.join("app.txt"), plain(exe));
+                let exe = plain(exe);
+                for p in claude_configs() {
+                    renamed_in_config(&p, &exe);
+                }
+                let _ = fs::write(dir.join("app.txt"), exe);
             }
             Ok(())
         })
@@ -494,7 +512,7 @@ fn main() {
             licence::licence_remove,
         ])
         .build(tauri::generate_context!())
-        .expect("Filebench couldn't start")
+        .expect("Sheetring couldn't start")
         .run(|app, event| {
             // stop the AI engine with the app (the job object also does, if the app crashes)
             if let tauri::RunEvent::Exit = event {
@@ -509,7 +527,7 @@ mod open_tests {
 
     #[test]
     fn opens_only_saved_documents() {
-        let dir = std::env::temp_dir().join("Filebench");
+        let dir = std::env::temp_dir().join("Sheetring");
         let at = |n: &str| can_open(&dir.join(n).to_string_lossy(), &dir.to_string_lossy());
         assert!(at("a.XLSX"));
         assert!(at("photos/b.jpg"));
@@ -517,7 +535,7 @@ mod open_tests {
         assert!(!at("setup.exe"));
         assert!(!at("page.html"));
         assert!(!at("no-extension"));
-        assert!(!can_open(&std::env::temp_dir().join("Filebench2/c.pdf").to_string_lossy(), &dir.to_string_lossy()));
+        assert!(!can_open(&std::env::temp_dir().join("Sheetring2/c.pdf").to_string_lossy(), &dir.to_string_lossy()));
     }
 }
 
@@ -526,18 +544,18 @@ mod tests {
     use super::add_to_config;
 
     #[test]
-    fn adds_filebench_and_keeps_the_rest() {
+    fn adds_itself_and_keeps_the_rest() {
         let dir = std::env::temp_dir().join(format!("fb-cfg-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("claude_desktop_config.json");
         std::fs::write(&p, r#"{"mcpServers":{"other":{"command":"x"}},"preferences":{"a":1}}"#).unwrap();
-        add_to_config(&p, r"C:\Apps\filebench.exe").unwrap();
+        add_to_config(&p, r"C:\Apps\sheetring.exe").unwrap();
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
         assert_eq!(v["mcpServers"]["other"]["command"], "x");
         assert_eq!(v["preferences"]["a"], 1);
-        assert_eq!(v["mcpServers"]["filebench"]["command"], r"C:\Apps\filebench.exe");
-        assert_eq!(v["mcpServers"]["filebench"]["args"][0], "--mcp");
-        assert!(dir.join("claude_desktop_config.json.before-filebench").exists());
+        assert_eq!(v["mcpServers"]["sheetring"]["command"], r"C:\Apps\sheetring.exe");
+        assert_eq!(v["mcpServers"]["sheetring"]["args"][0], "--mcp");
+        assert!(dir.join("claude_desktop_config.json.before-sheetring").exists());
 
         // a file that isn't valid JSON is left exactly as it was
         std::fs::write(&p, "{ not json").unwrap();
@@ -555,6 +573,30 @@ mod tests {
 #[cfg(test)]
 mod list_tests {
     use super::*;
+
+    #[test]
+    fn takes_over_its_old_entry_only_when_that_program_is_gone() {
+        let dir = std::env::temp_dir().join(format!("sheetring-renamed-{}", std::process::id()));
+        let old = dir.join("Filebench").join("filebench.exe");
+        fs::create_dir_all(old.parent().unwrap()).unwrap();
+        fs::write(&old, "").unwrap();
+        let p = dir.join("claude.json");
+        let save = |command: &str| {
+            let v = serde_json::json!({ "mcpServers": { "filebench": { "command": command, "args": ["--mcp"] }, "other": { "command": "x" } } });
+            fs::write(&p, v.to_string()).unwrap();
+        };
+        save(&old.to_string_lossy());
+        assert!(!renamed_in_config(&p, r"C:\Apps\sheetring.exe"), "the old app is still there");
+        fs::remove_file(&old).unwrap();
+        assert!(renamed_in_config(&p, r"C:\Apps\sheetring.exe"));
+        let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(&p).unwrap()).unwrap();
+        assert_eq!(v["mcpServers"]["sheetring"]["command"], r"C:\Apps\sheetring.exe");
+        assert!(v["mcpServers"]["filebench"].is_null() && v["mcpServers"]["other"].is_object());
+        assert!(!renamed_in_config(&p, "x"), "nothing left to change");
+        save(r"C:\Someone\else.exe");
+        assert!(!renamed_in_config(&p, "x"), "not our program");
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn lists_files_a_few_levels_down() {

@@ -1,8 +1,8 @@
-//! The AI server: `filebench.exe --mcp`.
+//! The AI server: `sheetring.exe --mcp`.
 //!
 //! AI apps (Claude, and others that speak MCP, the Model Context Protocol) start this and talk to it
 //! over stdin and stdout. It doesn't run tools itself: the tools live in the app's pages, so it passes
-//! each request to the Filebench app through the bridge (see bridge.rs), starting the app hidden if it
+//! each request to the Sheetring app through the bridge (see bridge.rs), starting the app hidden if it
 //! isn't open. Everything stays on this computer.
 
 use std::io::{BufRead, BufReader, Write};
@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-const INSTRUCTIONS: &str = "Filebench runs file tools on this computer: compress, convert, trim and crop video and audio; merge, split, sign and protect PDFs; shrink, resize, convert and clean up photos; read text in images and scans; sort documents into folders; plus text and developer utilities. Files are never uploaded. Give full paths to files on this computer. Results are saved to a folder (Downloads\\Filebench unless you choose another) and their paths are returned. Call list_tools to find a tool and its options, then run_tool.";
+const INSTRUCTIONS: &str = "Sheetring runs file tools on this computer: compress, convert, trim and crop video and audio; merge, split, sign and protect PDFs; shrink, resize, convert and clean up photos; read text in images and scans; sort documents into folders; plus text and developer utilities. Files are never uploaded. Give full paths to files on this computer. Results are saved to a folder (Downloads\\Sheetring unless you choose another) and their paths are returned. Call list_tools to find a tool and its options, then run_tool.";
 
 fn tools() -> Value {
     // the app keeps a list of its tool ids by kind, so the model can see what exists without a call
@@ -35,8 +35,8 @@ fn tools() -> Value {
     json!([
         {
             "name": "list_tools",
-            "title": "Find Filebench tools",
-            "description": "Find Filebench tools and their options. Filter by words (query) and/or by a file the tool must accept (file: a path or just a name like clip.mov). With up to 12 matches it includes every option, its type, default and allowed values.",
+            "title": "Find Sheetring tools",
+            "description": "Find Sheetring tools and their options. Filter by words (query) and/or by a file the tool must accept (file: a path or just a name like clip.mov). With up to 12 matches it includes every option, its type, default and allowed values.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -48,8 +48,8 @@ fn tools() -> Value {
         },
         {
             "name": "run_tool",
-            "title": "Run a Filebench tool",
-            "description": format!("Run a Filebench tool on files (full paths) or on text, on this computer. File results are saved to save_to (default Downloads\\Filebench; existing files are never overwritten) and their paths are returned, with any text the tool produced. Options you leave out keep their defaults; call list_tools to see them.{catalogue}"),
+            "title": "Run a Sheetring tool",
+            "description": format!("Run a Sheetring tool on files (full paths) or on text, on this computer. File results are saved to save_to (default Downloads\\Sheetring; existing files are never overwritten) and their paths are returned, with any text the tool produced. Options you leave out keep their defaults; call list_tools to see them.{catalogue}"),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -58,7 +58,7 @@ fn tools() -> Value {
                     "text": { "type": "string", "description": "The input, for text and developer tools." },
                     "text2": { "type": "string", "description": "A second input, for tools that compare two texts." },
                     "options": { "type": "object", "description": "Option values by key, from list_tools.", "additionalProperties": true },
-                    "save_to": { "type": "string", "description": "Folder to save results in. Default: Downloads\\Filebench." }
+                    "save_to": { "type": "string", "description": "Folder to save results in. Default: Downloads\\Sheetring." }
                 },
                 "required": ["tool"]
             },
@@ -106,7 +106,7 @@ fn connect_or_start() -> Result<(TcpStream, String), String> {
         cmd.creation_flags(0x0000_0008 | 0x0000_0200); // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     }
     cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    cmd.spawn().map_err(|e| format!("Couldn't start Filebench: {e}"))?;
+    cmd.spawn().map_err(|e| format!("Couldn't start Sheetring: {e}"))?;
     let t0 = Instant::now();
     while t0.elapsed() < Duration::from_secs(30) {
         std::thread::sleep(Duration::from_millis(300));
@@ -114,7 +114,7 @@ fn connect_or_start() -> Result<(TcpStream, String), String> {
             return Ok(c);
         }
     }
-    Err("Filebench didn't start. Open it once from the Start menu, then try again.".into())
+    Err("Sheetring didn't start. Open it once from the Start menu, then try again.".into())
 }
 
 fn ask_app(method: &str, params: &Value) -> Result<Value, String> {
@@ -123,7 +123,7 @@ fn ask_app(method: &str, params: &Value) -> Result<Value, String> {
     s.write_all(line.as_bytes()).and_then(|_| s.write_all(b"\n")).map_err(|e| e.to_string())?;
     let mut answer = String::new();
     BufReader::new(&s).read_line(&mut answer).map_err(|e| e.to_string())?;
-    let v: Value = serde_json::from_str(&answer).map_err(|_| "Filebench closed before answering".to_string())?;
+    let v: Value = serde_json::from_str(&answer).map_err(|_| "Sheetring closed before answering".to_string())?;
     if v["ok"].as_bool() == Some(true) {
         Ok(v)
     } else {
@@ -169,7 +169,7 @@ fn reply(req: &Value) -> Option<Value> {
             json!({
                 "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": { "tools": { "listChanged": false } },
-                "serverInfo": { "name": "filebench", "title": "Filebench", "version": env!("CARGO_PKG_VERSION") },
+                "serverInfo": { "name": "sheetring", "title": "Sheetring", "version": env!("CARGO_PKG_VERSION") },
                 "instructions": INSTRUCTIONS
             }),
         ),
@@ -178,7 +178,7 @@ fn reply(req: &Value) -> Option<Value> {
         "tools/call" => answer(id, call_tool(params["name"].as_str().unwrap_or(""), &params.get("arguments").cloned().unwrap_or(json!({})))),
         "resources/list" => answer(id, json!({ "resources": [] })),
         "prompts/list" => answer(id, json!({ "prompts": [] })),
-        m => error(id, -32601, &format!("Filebench doesn't know {m}")),
+        m => error(id, -32601, &format!("Sheetring doesn't know {m}")),
     })
 }
 
