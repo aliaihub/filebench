@@ -76,7 +76,7 @@
       const imgs = []; for (const f of files) imgs.push(await F.bitmap(f));
       const w = Math.max(16, +o.w || 600) & ~1, h = Math.round(w * ih(imgs[0]) / iw(imgs[0])), frames = [];
       for (const i of imgs) { const k = Math.min(w / iw(i), h / ih(i)); const c = draw(i, w, h, x => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(i, (w - iw(i) * k) / 2, (h - ih(i) * k) / 2, iw(i) * k, ih(i) * k); }); frames.push(c.getContext('2d').getImageData(0, 0, w, h).data); p(frames.length / imgs.length * .5); }
-      return [{ name: F.base(files[0].name) + '-animated.gif', blob: F.gif(frames, w, h, +o.ms || 500, o.loop ? 0 : 1) }];
+      return [{ name: F.base(files[0].name) + '-animated.gif', blob: F.gif(frames, w, h, +o.ms || 500, o.loop ? 0 : null) }];
     } });
   F.add({ id: 'watermark-images', cat: 'image', name: 'Watermark images', d: 'Add your name or handle to photos in one go.', kw: 'copyright text logo brand', accept: I, multi: true,
     opts: [{ k: 'txt', l: 'Text', t: 'txt', v: '© Your Name' }, { k: 'corner', l: 'Position', t: 'sel', v: 'br', o: [['br', 'Bottom right'], ['bl', 'Bottom left'], ['tr', 'Top right'], ['tl', 'Top left'], ['c', 'Centre']] }, { k: 'size', l: 'Size (% of height)', t: 'num', v: 4 }, { k: 'op', l: 'Opacity (%)', t: 'num', v: 60 }, { k: 'col', l: 'Colour', t: 'color', v: '#ffffff' }, outFmt],
@@ -113,7 +113,7 @@
   // ---------- interactive: redact ----------
   F.add({ id: 'redact-image', cat: 'image', name: 'Redact image', d: 'Drag over names, faces, numbers or addresses to blur, pixelate or black them out.', kw: 'blur pixelate censor hide black out privacy screenshot', kind: 'custom', accept: I,
     mount(el, ctx) {
-      el.innerHTML = `<div class="work"><div class="box"><h3>1. Image</h3><div id="rz"></div><div class="opts"><label>Effect<select id="rmode"><option value="pix">Pixelate</option><option value="blur">Blur</option><option value="black">Black box</option></select></label><label>Strength<input type="range" id="rstr" min="4" max="60" value="18"></label></div><div class="go"><button class="btn" id="rundo" disabled>Undo</button><button class="btn" id="rclear" disabled>Clear all</button><button class="btn pri" id="rsave" disabled>Save image</button></div><p class="hint">Drag a box over each area. Redaction is burned into the pixels; nothing underneath can be recovered.</p></div><div class="box"><h3>2. Drag over what to hide</h3><div class="stage"><canvas id="rc" width="800" height="450"></canvas></div></div></div>`;
+      el.innerHTML = `<div class="work"><div class="box"><h3>1. Image</h3><div id="rz"></div><div class="opts"><label>Effect<select id="rmode"><option value="pix">Pixelate</option><option value="blur">Blur</option><option value="black">Black box</option></select></label><label>Strength<input type="range" id="rstr" min="8" max="60" value="18"></label></div><div class="go"><button class="btn" id="rundo" disabled>Undo</button><button class="btn" id="rclear" disabled>Clear all</button><button class="btn pri" id="rsave" disabled>Save image</button></div><p class="hint">Drag a box over each area. What you save is a flat picture with nothing underneath. For passwords, ID and card numbers use Black box: blurred writing can sometimes be guessed.</p></div><div class="box"><h3>2. Drag over what to hide</h3><div class="stage"><canvas id="rc" width="800" height="450"></canvas></div></div></div>`;
       const c = el.querySelector('#rc'), x = c.getContext('2d'); let img = null, file = null, boxes = [], drag = null;
       const paint = () => {
         if (!img) { x.fillStyle = '#888'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; x.font = '24px Inter'; x.textAlign = 'center'; x.fillText('Add an image on the left', c.width / 2, c.height / 2); return; }
@@ -123,9 +123,16 @@
       const apply = (x, img, b) => {
         const r = norm(b); if (r.w < 2 || r.h < 2) return;
         if (b.mode === 'black') { x.fillStyle = '#000'; x.fillRect(r.x, r.y, r.w, r.h); return; }
-        if (b.mode === 'pix') { const s = Math.max(2, b.str), t = F.canvas(Math.ceil(r.w / s), Math.ceil(r.h / s)); t.getContext('2d').drawImage(img, r.x, r.y, r.w, r.h, 0, 0, t.width, t.height); x.imageSmoothingEnabled = false; x.drawImage(t, r.x, r.y, r.w, r.h); x.imageSmoothingEnabled = true; return; }
-        x.save(); x.beginPath(); x.rect(r.x, r.y, r.w, r.h); x.clip(); x.filter = 'blur(' + b.str + 'px)'; x.drawImage(img, 0, 0); x.restore(); x.filter = 'none';
-        // blur alone can leak at heavy contrast: add a light pixelation pass underneath for safety
+        // both effects draw only the average colour of each block, never the picture itself. Blur just softens the blocks.
+        const t = b.tile ??= blocks(img, r, b.str); x.save(); x.beginPath(); x.rect(r.x, r.y, r.w, r.h); x.clip(); x.clearRect(r.x, r.y, r.w, r.h);
+        x.imageSmoothingEnabled = b.mode === 'blur'; x.imageSmoothingQuality = 'high'; x.drawImage(t, r.x, r.y, r.w, r.h); x.restore();
+      };
+      const blocks = (img, r, s) => {
+        const W = Math.max(1, Math.round(r.w)), H = Math.max(1, Math.round(r.h)), a = F.canvas(W, H), y = a.getContext('2d', { willReadFrequently: true }); y.drawImage(img, -r.x, -r.y);
+        const d = y.getImageData(0, 0, W, H).data, nx = Math.max(1, Math.round(W / s)), ny = Math.max(1, Math.round(H / s)), sum = new Float64Array(nx * ny * 5), t = F.canvas(nx, ny), z = t.getContext('2d'), out = z.createImageData(nx, ny);
+        for (let i = 0, p = 0; p < W * H; p++, i += 4) { const k = ((p / W | 0) * ny / H | 0) * nx + ((p % W) * nx / W | 0), al = d[i + 3]; sum[k * 5] += d[i] * al; sum[k * 5 + 1] += d[i + 1] * al; sum[k * 5 + 2] += d[i + 2] * al; sum[k * 5 + 3] += al; sum[k * 5 + 4]++; }
+        for (let k = 0; k < nx * ny; k++) { const al = sum[k * 5 + 3]; for (let c = 0; c < 3; c++) out.data[k * 4 + c] = al ? sum[k * 5 + c] / al : 0; out.data[k * 4 + 3] = al / sum[k * 5 + 4]; }
+        z.putImageData(out, 0, 0); return t;
       };
       const norm = b => ({ x: Math.min(b.x, b.x + b.w), y: Math.min(b.y, b.y + b.h), w: Math.abs(b.w), h: Math.abs(b.h) });
       const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
@@ -135,7 +142,7 @@
       el.querySelector('#rundo').onclick = () => { boxes.pop(); paint(); };
       el.querySelector('#rclear').onclick = () => { boxes = []; paint(); };
       el.querySelector('#rsave').onclick = async () => { const e = F.fmtOf(file, 'same'); ctx.save(F.rename(file.name, e, 'redacted'), await F.toBlob(c, e, .95)); };
-      ctx.dropzone(el.querySelector('#rz'), I, async fs => { file = fs[0]; img = await F.bitmap(file); c.width = iw(img); c.height = ih(img); boxes = []; paint(); });
+      ctx.dropzone(el.querySelector('#rz'), I, async fs => { const next = await F.bitmap(fs[0]); file = fs[0]; img = next; c.width = iw(img); c.height = ih(img); boxes = []; drag = null; paint(); });
       paint();
     } });
 

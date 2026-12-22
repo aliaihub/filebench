@@ -47,9 +47,9 @@
     return new File([await d.save()], F.rename(file.name, 'pdf'), { type: 'application/pdf' });
   }
   async function openDoc(file) {
-    const pdf = await asPdf(file), { doc, xfa } = await F.loadForm(pdf), L = await F.pdflib(), J = await F.pdfjs(); let sealed = false;
+    const pdf = await asPdf(file), { doc, xfa } = await F.loadForm(pdf), L = await F.pdflib(); let sealed = false;
     for (const [, o] of doc.context.enumerateIndirectObjects()) if (o instanceof L.PDFDict && o.get(L.PDFName.of('FT')) === L.PDFName.of('Sig') && o.get(L.PDFName.of('V'))) sealed = true;
-    const view = await J.getDocument({ data: new Uint8Array(await pdf.arrayBuffer()), isEvalSupported: false }).promise, pages = new Map();
+    const view = await F.openPdf(pdf), pages = new Map();
     const page = async i => { if (!pages.has(i)) pages.set(i, await view.getPage(i + 1)); return pages.get(i); };
     return { file, pdf, xfa, sealed, count: view.numPages, page,
       draw: async i => { const p = await page(i), one = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: Math.min(3, 1500 / one.width) }), c = F.canvas(vp.width, vp.height), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p.render({ canvasContext: x, viewport: vp, intent: 'print' }).promise; return c; } };

@@ -149,7 +149,7 @@
     id: 'read-aloud', cat: 'text', name: 'Read a letter to me', d: 'Drop a letter, a photo of one, or any document. See it in large print, hear it read aloud, and see the dates that matter. It works offline, with the voices in Windows.', plain: ['Read a letter to me', 'Out loud, with its dates'], sets: ['simple'],
     kw: 'read aloud speak voice listen large print dates deadline calendar eyesight blind letter tts', accept: 'image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.heic,application/pdf,.pdf,text/plain,.txt',
     async run(f, o, p) {
-      const txt = /\.txt$/i.test(f.name) || f.type === 'text/plain', text = (txt ? await f.text() : /\.pdf$/i.test(f.name) || f.type === 'application/pdf' ? (await F.docs.pdfText(f, { pages: 40, progress: p })).pages.join('\n\n') : await F.docs.textOf(f)).replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      const txt = /\.txt$/i.test(f.name) || f.type === 'text/plain', text = (txt ? await F.readText(f) : /\.pdf$/i.test(f.name) || f.type === 'application/pdf' ? (await F.docs.pdfText(f, { pages: 40, progress: p })).pages.join('\n\n') : await F.docs.textOf(f)).replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
       if (text.length < 3) throw new Error('No words found in it. If it’s a photo, try a sharper, straighter one.'); return { name: F.rename(f.name, 'txt', 'text'), blob: new Blob([text], { type: 'text/plain' }), copy: text, show: li => view(li, { show: text, name: f.name }) };
     },
   });
