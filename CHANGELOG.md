@@ -5,6 +5,8 @@
 - **Choose your tools.** The first time it opens, Filebench asks what you'll use it for and puts about eight tools on the main window. Add, remove or reorder them with **Edit**, or show every tool as before. Everything else stays under **All tools**, in search and in the suggestions for a dropped file.
 - **Keep it simple.** Four big buttons with plain names, larger text, and settings folded away, for anyone who wants less on the screen.
 - **Easier to follow.** A dropped file now gets a short list of big choices, your own tools first. **Start over** picks a new set at any time, and search understands phrases such as “join pdf”. **Explain a letter** says it needs a download before you add a letter.
+- **Saved files.** A new page lists what's in your `Downloads\Filebench` folder, newest first. Click a file to open it, or show it in its folder.
+- **iPhone photos (HEIC) open** in the image tools, using the decoder built into Windows.
 - **Fixed:** a file you had just used could be added again when you reopened the same tool.
 
 ## 0.2.0

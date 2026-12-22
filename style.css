@@ -408,3 +408,13 @@ button.link{background:none;border:0;padding:8px 0;color:var(--redink);font-size
 .hero.mine+#setup .setup{margin:24px 0 0}
 .simple .star,.simple .keys,.simple .find kbd{display:none}.simple .find,.simple .ghost{font-size:18px}
 @media(max-width:700px){.star .sl{display:none}.note{flex-direction:column;align-items:flex-start}}
+
+/* saved files */
+.slist{list-style:none;margin:0 0 20px;padding:0}
+.slist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 16px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.sname{background:none;border:0;padding:6px 0;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.sname:hover{text-decoration:underline}
+#saved h2{font-size:15px;margin:20px 0 4px}
+.savednote{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.savednote span{flex:1 1 240px;overflow-wrap:anywhere}
+@media(max-width:600px){.slist li{grid-template-columns:minmax(0,1fr) auto}.slist .hint{grid-row:2}.slist .btn{grid-row:1/3;grid-column:2}}

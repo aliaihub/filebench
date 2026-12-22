@@ -64,8 +64,16 @@ window.FB = (() => {
     await desk.fs.writeFile(dir + '/' + n, new Uint8Array(await blob.arrayBuffer()));
     const shown = (cut < 0 ? '' : rel.slice(0, cut) + '/') + n;
     const full = await desk.fs.realpath(dir + '/' + n).catch(() => null);
-    toast('Saved ' + shown + ' to Downloads\\Filebench', full && { label: 'Show in folder', fn: () => desk.shell.showItemInFolder(full).catch(() => {}) });
+    toast('Saved ' + shown + ' to Downloads\\Filebench', full && (desk.shell.open ? { label: 'Open', fn: () => openSaved(full) } : { label: 'Show in folder', fn: () => desk.shell.showItemInFolder(full).catch(() => {}) }));
     return full;
+  }
+  // open a saved file in its own program, or show it in its folder when it's a kind that can't be opened from here
+  const openSaved = p => desk.shell.open(p).catch(e => e.code === 'ENOENT' ? toast('That file isn’t there any more.') : desk.shell.showItemInFolder(p).catch(() => {}));
+  // a line that stays on the screen after saving, for tools that end in one file
+  function savedNote(el, path) {
+    if (!path || !desk?.shell) return; el.hidden = false; el.className = 'savednote'; el.setAttribute('role', 'status');
+    el.innerHTML = `<span><b>Saved.</b> ${esc(path.split(/[\\/]/).pop())} is in Downloads\\Filebench.</span> <button class="btn" type="button">Open</button><button class="btn" type="button">Show in folder</button>`;
+    const [o, s] = el.querySelectorAll('button'); o.onclick = () => openSaved(path); s.onclick = () => desk.shell.showItemInFolder(path).catch(() => {});
   }
   async function save(name, blob) {
     if (await deskSave()) { try { return await saveToDisk(name, blob); } catch (e) { toast('Could not save to Downloads: ' + e.message.replace(/^[A-Z]+: /, '')); return; } }
@@ -99,7 +107,14 @@ window.FB = (() => {
     catch {
       const u = URL.createObjectURL(file);
       try { const i = new Image(); i.src = u; await i.decode(); return i; }
-      catch { throw new Error(file.name + ' is not an image this browser can open.'); }
+      catch {
+        const heic = /\.hei[cf]$/i.test(file.name || '') || /hei[cf]/.test(file.type), open = window.FBDesktop?.picture;
+        if (heic && open) {   // an iPhone photo: Windows can open it
+          try { return await createImageBitmap(new Blob([await open(new Uint8Array(await file.arrayBuffer()))], { type: 'image/jpeg' })); }
+          catch { throw new Error(file.name + ' is an iPhone photo (HEIC), and this computer is missing the Windows add-on that opens them. Install “HEVC Video Extensions” from the Microsoft Store, or on the iPhone choose Settings, Camera, Formats, Most Compatible.'); }
+        }
+        throw new Error(file.name + ' is not an image ' + (window.FBDesktop ? 'Filebench' : 'this browser') + ' can open.');
+      }
       finally { setTimeout(() => URL.revokeObjectURL(u), 1000); }
     }
   }
@@ -399,5 +414,5 @@ window.FB = (() => {
     return out;
   }
 
-  return { tools, add: t => tools.push(t), setDesktop: d => { desk = d; }, lib, esc, size, base, ext, rename, save, copy, zipOf, toast, bitmap, canvas, toBlob, fmtOf, gif, ac, decodeAudio, concatAudio, resample: resampleSync, mp3, audioOut, offline, vinput, convert, vinfo, render, parseTime, fmtTime, ratioOf, cropRect, pdflib, pdfjs, loadPdf, loadForm, XFA_ONLY, renderPages, ranges };
+  return { tools, add: t => tools.push(t), setDesktop: d => { desk = d; }, lib, esc, size, base, ext, rename, save, openSaved, savedNote, copy, zipOf, toast, bitmap, canvas, toBlob, fmtOf, gif, ac, decodeAudio, concatAudio, resample: resampleSync, mp3, audioOut, offline, vinput, convert, vinfo, render, parseTime, fmtTime, ratioOf, cropRect, pdflib, pdfjs, loadPdf, loadForm, XFA_ONLY, renderPages, ranges };
 })();

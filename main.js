@@ -158,7 +158,7 @@
   }
 
   const tile = t => `<button class="task" data-tool="${t.id}">${ico(t.cat)}<b>${E(nameOf(t))}${pro(t)}</b><span>${E(shortOf(t))}</span></button>`;
-  const allLink = () => `<a class="btn more" href="#all">See all ${tools.length} tools</a>`;
+  const allLink = () => `<a class="btn more" href="#all">See all ${tools.length} tools</a>${canList() ? ' <a class="btn more" href="#saved">Saved files</a>' : ''}`;
   const footer = () => { const st = store.get('stats', { files: 0, saved: 0 }); return `<footer class="stats">${st.files ? `<b>${st.files.toLocaleString()}</b> file${st.files === 1 ? '' : 's'} done · <b>${F.size(st.saved)}</b> saved · ` : ''}<b>0 bytes</b> uploaded. Everything runs on this computer.</footer>`; };
   const dropBox = () => `<div class="drop" id="hdrop"><div class="glyph" aria-hidden="true"></div><strong>Drop a file here</strong><span>and see what you can do with it</span><span class="btn">Choose a file</span><input type="file" multiple aria-label="Choose files"></div>`;
   function myHome() {
@@ -218,11 +218,37 @@
     marks(); side(); window.scrollTo(0, 0);
   }
 
+  // ---------- saved files: what's in Downloads\Filebench now, newest first. Nothing else is kept about them ----------
+  const canList = () => !!window.FBDesktop?.fs?.list;
+  async function savedFiles() {
+    view = '#saved'; document.title = 'Saved files · Filebench'; homeFiles = []; dropTo = null; side(); window.scrollTo(0, 0);
+    const D = window.FBDesktop, M = $('#main'), root = '~/Downloads/Filebench';
+    M.innerHTML = '<div class="crumb"><a href="#">Home</a> / Saved files</div><div class="thead"><h1>Saved files</h1></div><p class="lead">Everything you save goes to the Filebench folder inside Downloads. The newest files are first.</p><div id="saved"></div>';
+    let list = [], base = ''; try { [list, base] = await Promise.all([D.fs.list(root, { depth: 4 }), D.fs.realpath(root)]); } catch { /* nothing saved yet: the folder isn't there */ }
+    const box = $('#saved'); if (view !== '#saved' || !box) return;
+    list.sort((a, b) => b.modified - a.modified);
+    const day = ms => { const d = new Date(ms), now = new Date(), n = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 864e5); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }); };
+    let shown = 0;
+    const more = () => {
+      const part = list.slice(shown, shown += 50); let last = box.querySelector('h2:last-of-type')?.textContent, ul = [...box.querySelectorAll('ul')].at(-1);
+      box.querySelector('[data-x=more]')?.remove();
+      for (const f of part) {
+        const d = day(f.modified); if (d !== last) { last = d; box.insertAdjacentHTML('beforeend', `<h2>${E(d)}</h2><ul class="slist"></ul>`); ul = box.lastElementChild; }
+        const path = base + f.path.slice(base.length), sub = path.slice(base.length + 1, -f.name.length - 1), li = document.createElement('li');
+        li.innerHTML = `<button class="sname" type="button" data-x="open">${E(f.name)}</button><span class="hint">${sub ? E(sub) + ' · ' : ''}${F.size(f.size)} · ${E(new Date(f.modified).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}</span><button class="btn" type="button" data-x="show" aria-label="Show ${E(f.name)} in its folder">Show in folder</button>`;
+        li.dataset.p = path; ul.append(li);
+      }
+      if (shown < list.length) box.insertAdjacentHTML('beforeend', `<button class="btn" type="button" data-x="more">Show more (${list.length - shown})</button>`);
+    };
+    if (list.length) more(); else box.innerHTML = '<p class="hint">Nothing saved yet. When you save something, it shows up here.</p>';
+    box.onclick = e => { const b = e.target.closest('button'), p = b?.closest('li')?.dataset.p; if (!b) return; if (b.dataset.x === 'more') more(); else if (b.dataset.x === 'open') F.openSaved(p); else D.shell.showItemInFolder(p).catch(() => { }); };
+  }
+
   // ---------- sidebar ----------
   function side() {
     const fav = store.get('fav', []).map(tool).filter(Boolean), rec = store.get('rec', []).map(tool).filter(Boolean);
     const link = t => `<a href="#${t.id}" class="${view === t.id ? 'on' : ''}">${E(t.name)}${pro(t)}</a>`;
-    let h = '';
+    let h = canList() ? `<a href="#saved" class="${view === '#saved' ? 'on' : ''}">Saved files</a>` : '';
     const own = look === 'mine', old = rec.filter(t => !own || !fav.includes(t)).slice(0, 4);   // with their own tools, people find recipes under All tools
     const twice = own && !view;   // the main window already shows these
     if (fav.length && !twice) h += `<h3>${own ? 'My tools' : 'Favourites'}</h3>` + fav.map(link).join('');
@@ -636,7 +662,7 @@
   // ---------- mobile menu, routing ----------
   $('#menu').onclick = () => $('#side').classList.toggle('open');
   $('#side').addEventListener('click', e => { if (e.target.closest('a')) $('#side').classList.remove('open'); });
-  const route = () => { const id = location.hash.slice(1), t = id && tool(id); if (t) { if (id !== view) open(t); } else if (id === 'all' || id === 'choose') allTools(id === 'choose'); else if (id.startsWith('cat-')) { look === 'all' ? home() : allTools(); document.getElementById(id)?.scrollIntoView(); } else home(); };
+  const route = () => { const id = location.hash.slice(1), t = id && tool(id); if (t) { if (id !== view) open(t); } else if (id === 'all' || id === 'choose') allTools(id === 'choose'); else if (id === 'saved' && canList()) savedFiles(); else if (id.startsWith('cat-')) { look === 'all' ? home() : allTools(); document.getElementById(id)?.scrollIntoView(); } else home(); };
   addEventListener('hashchange', route);
   // ---------- drag ring: the best tools for the dragged file, around the cursor ----------
   const cover = document.createElement('div'); cover.className = 'cover'; cover.hidden = true; document.body.append(cover);

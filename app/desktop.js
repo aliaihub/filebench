@@ -40,7 +40,9 @@
       state: async () => 'granted',
       request: async names => Object.fromEntries((names || ['full-access']).map(n => [n, 'granted'])),
     },
-    shell: { showItemInFolder: path => call('show_in_folder', { path }) },
+    shell: { showItemInFolder: path => call('show_in_folder', { path }), open: path => call('open_saved', { path }) },
+    // pictures the web view can't show, such as HEIC, opened by Windows: gives back a JPEG's bytes
+    picture: async bytes => new Uint8Array(await call('picture_open', bytes)),
     // the window is an ordinary app window; these exist so the pages' checks pass
     window: { getOptions: async () => ({ applied: {} }), setOptions: async () => { } },
     app: { dock: { setIcon: async () => { } } },
