@@ -20,8 +20,9 @@
     const o = F.canvas(x1 - x0 + 9, y1 - y0 + 9); o.getContext('2d').drawImage(c, 4 - x0, 4 - y0); return o;
   }
   function written(text, font, color, size = 96) {   // text as a picture, so any alphabet works
-    let c = F.canvas(10, 10), x = c.getContext('2d'); x.font = `${size}px ${font}`; const m = x.measureText(text);
-    c = F.canvas(Math.min(6000, Math.ceil(m.width) + size), size * 2); x = c.getContext('2d'); x.font = `${size}px ${font}`; x.fillStyle = color; x.textBaseline = 'middle'; x.fillText(text, size / 2, size); return c;
+    let c = F.canvas(10, 10), x = c.getContext('2d'); x.font = `${size}px ${font}`; let w = x.measureText(text).width;
+    if (w + size > 6000) { size = Math.max(8, Math.floor(size * 6000 / (w + size))); x.font = `${size}px ${font}`; w = x.measureText(text).width; }   // long text gets smaller letters: none of it may be cut off
+    c = F.canvas(Math.min(6000, Math.ceil(w) + size), size * 2); x = c.getContext('2d'); x.font = `${size}px ${font}`; x.fillStyle = color; x.textBaseline = 'middle'; x.fillText(text, size / 2, size); return c;
   }
   function tick() { const c = F.canvas(120, 120), x = c.getContext('2d'); x.strokeStyle = INK.black; x.lineWidth = 15; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(16, 66); x.lineTo(46, 98); x.lineTo(104, 20); x.stroke(); return c; }
   // a signature on paper: what's darker than the paper right around it becomes ink, the rest becomes see-through
@@ -47,9 +48,9 @@
     return new File([await d.save()], F.rename(file.name, 'pdf'), { type: 'application/pdf' });
   }
   async function openDoc(file) {
-    const pdf = await asPdf(file), { doc, xfa } = await F.loadForm(pdf), L = await F.pdflib(), J = await F.pdfjs(); let sealed = false;
+    const pdf = await asPdf(file), { doc, xfa } = await F.loadForm(pdf), L = await F.pdflib(); let sealed = false;
     for (const [, o] of doc.context.enumerateIndirectObjects()) if (o instanceof L.PDFDict && o.get(L.PDFName.of('FT')) === L.PDFName.of('Sig') && o.get(L.PDFName.of('V'))) sealed = true;
-    const view = await J.getDocument({ data: new Uint8Array(await pdf.arrayBuffer()), isEvalSupported: false }).promise, pages = new Map();
+    const view = await F.openPdf(pdf), pages = new Map();
     const page = async i => { if (!pages.has(i)) pages.set(i, await view.getPage(i + 1)); return pages.get(i); };
     return { file, pdf, xfa, sealed, count: view.numPages, page,
       draw: async i => { const p = await page(i), one = p.getViewport({ scale: 1 }), vp = p.getViewport({ scale: Math.min(3, 1500 / one.width) }), c = F.canvas(vp.width, vp.height), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await p.render({ canvasContext: x, viewport: vp, intent: 'print' }).promise; return c; } };

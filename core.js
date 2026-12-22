@@ -28,19 +28,33 @@ window.FB = (() => {
   const size = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1073741824).toFixed(2) + ' GB';
   const base = n => n.replace(/\.[^.]+$/, '');
   const ext = n => (n.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
+  const num = (v, d) => v === '' || v == null || isNaN(v) ? d : +v;   // a number box: blank means the usual value, and 0 means 0
+  // text in the encoding it was saved in: Notepad's Unicode, UTF-8, or old Windows files
+  async function readText(file) {
+    const b = new Uint8Array(await file.arrayBuffer());
+    if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(b);
+    if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(b);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1252').decode(b); }
+  }
   const rename = (n, e, tag) => base(n) + (tag ? '-' + tag : '') + '.' + e;
 
   // ---- saving ----
   const OK = new Set('gif png jpg jpeg webp mp4 webm txt json md csv html svg pdf zip mp3 m4a'.split(' '));
   let dl = null, dlReady = false;
   (async () => { try { dl = await window.claude?.use?.('downloads'); } catch { } dlReady = true; })();
+  // give files with the same name a number: a.txt, a (2).txt. Windows sees A.txt and a.txt as the same name.
+  function unique(names) {
+    const seen = new Set();
+    return names.map(name => {
+      const dot = (name.match(/\.[^./\\]+$/) || [''])[0], stem = dot ? name.slice(0, -dot.length) : name;
+      let n = name, i = 1; while (seen.has(n.toLowerCase())) n = stem + ' (' + (++i) + ')' + dot;
+      seen.add(n.toLowerCase()); return n;
+    });
+  }
   async function zipOf(items) {
     await lib('zip');
-    const z = new JSZip(), seen = {};
-    for (const { name, blob } of items) {
-      let n = name; while (seen[n]) n = base(name) + ' (' + (++seen[name]) + ').' + ext(name);
-      seen[n] = 1; z.file(n, blob);
-    }
+    const z = new JSZip(), names = unique(items.map(i => i.name));
+    items.forEach((i, k) => z.file(names[k], i.blob));
     return z.generateAsync({ type: 'blob' });
   }
   // In the installed desktop app with full access, results go straight into Downloads\Filebench.
@@ -111,7 +125,7 @@ window.FB = (() => {
         const heic = /\.hei[cf]$/i.test(file.name || '') || /hei[cf]/.test(file.type), open = window.FBDesktop?.picture;
         if (heic && open) {   // an iPhone photo: Windows can open it
           try { return await createImageBitmap(new Blob([await open(new Uint8Array(await file.arrayBuffer()))], { type: 'image/jpeg' })); }
-          catch { throw new Error(file.name + ' is an iPhone photo (HEIC), and this computer is missing the Windows add-on that opens them. Install “HEVC Video Extensions” from the Microsoft Store, or on the iPhone choose Settings, Camera, Formats, Most Compatible.'); }
+          catch { throw new Error(file.name + ' is an iPhone photo (HEIC), and this computer is missing the Windows add-on that opens them. Install “HEIF Image Extensions” and “HEVC Video Extensions” from the Microsoft Store, or on the iPhone choose Settings, Camera, Formats, Most Compatible.'); }
         }
         throw new Error(file.name + ' is not an image ' + (window.FBDesktop ? 'Filebench' : 'this browser') + ' can open.');
       }
@@ -152,7 +166,7 @@ window.FB = (() => {
     for (const c of 'GIF89a') B(c.charCodeAt(0));
     W(w); W(h); B(0xF7); B(0); B(0);
     for (const p of pal) { B(p[0]); B(p[1]); B(p[2]); }
-    B(0x21); B(0xFF); B(11); for (const c of 'NETSCAPE2.0') B(c.charCodeAt(0)); B(3); B(1); W(loop); B(0);
+    if (loop !== null) { B(0x21); B(0xFF); B(11); for (const c of 'NETSCAPE2.0') B(c.charCodeAt(0)); B(3); B(1); W(loop); B(0); }   // without this block it plays once
     const d = Math.max(2, Math.round(delayMs / 10));
     for (const f of frames) {
       B(0x21); B(0xF9); B(4); B(0x09); W(d); B(TR); B(0);
@@ -188,20 +202,49 @@ window.FB = (() => {
   // ---- audio ----
   let actx;
   const ac = () => actx ??= new (window.AudioContext || window.webkitAudioContext)();
+  // AIFF, the Mac's WAV: neither the window nor the video engine opens it
+  function aiff(buf) {
+    const v = new DataView(buf), id = o => String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3));
+    if (buf.byteLength < 12 || id(0) !== 'FORM' || !/^AIF[FC]$/.test(id(8))) return null;
+    let ch = 0, bits = 0, sr = 0, kind = 'NONE', at = 0, end = 0;
+    for (let o = 12; o + 8 <= buf.byteLength;) {
+      const n = v.getUint32(o + 4), d = o + 8;
+      if (id(o) === 'COMM') { ch = v.getUint16(d); bits = v.getUint16(d + 6); sr = v.getUint32(d + 10) * 2 ** ((v.getUint16(d + 8) & 0x7fff) - 16383 - 31); if (id(8) === 'AIFC') kind = id(d + 18); }
+      if (id(o) === 'SSND') { at = d + 8 + v.getUint32(d); end = Math.min(buf.byteLength, d + n); }
+      o = d + n + (n & 1);
+    }
+    const by = Math.ceil(bits / 8), le = kind === 'sowt', fl = /^fl(32|64)$/i.test(kind), frames = Math.floor((end - at) / (by * ch));
+    if (!(frames > 0) || !(sr >= 3000 && sr <= 768000) || !(fl || le || /^(NONE|twos|in24|in32)$/.test(kind))) return null;
+    const out = new AudioBuffer({ length: frames, numberOfChannels: ch, sampleRate: Math.round(sr) });
+    const get = fl ? (by === 8 ? o => v.getFloat64(o) : o => v.getFloat32(o)) : by === 1 ? o => v.getInt8(o) / 128 : by === 2 ? o => v.getInt16(o, le) / 32768 : by === 3 ? o => ((v.getInt8(le ? o + 2 : o) << 16) | (v.getUint8(o + 1) << 8) | v.getUint8(le ? o : o + 2)) / 8388608 : o => v.getInt32(o, le) / 2147483648;
+    for (let c = 0; c < ch; c++) { const d = out.getChannelData(c); for (let i = 0; i < frames; i++) d[i] = get(at + (i * ch + c) * by); }
+    return out;
+  }
+  // surround sound down to two speakers. In films the voices are in the middle speaker, so it has to be mixed in.
+  function stereo(b) {
+    const n = b.numberOfChannels; if (n <= 2) return b;
+    const h = Math.SQRT1_2, mix = { 3: [[0, 1], [1, 1], [2, h, h]], 4: [[0, 1], [1, 1], [2, h, 0], [3, 0, h]], 5: [[0, 1], [1, 1], [2, h, h], [3, h, 0], [4, 0, h]] }[n] || [[0, 1], [1, 1], [2, h, h], ...Array.from({ length: n - 4 }, (_, k) => k % 2 ? [k + 4, 0, h] : [k + 4, h, 0])];
+    const out = new AudioBuffer({ length: b.length, numberOfChannels: 2, sampleRate: b.sampleRate }), L = out.getChannelData(0), R = out.getChannelData(1); let top = 1;
+    for (const [c, l, r] of mix) { const d = b.getChannelData(c), gl = c === 1 ? 0 : l, gr = c === 0 ? 0 : c === 1 ? 1 : r; for (let i = 0; i < d.length; i++) { L[i] += d[i] * gl; R[i] += d[i] * gr; } }
+    for (let i = 0; i < L.length; i++) top = Math.max(top, Math.abs(L[i]), Math.abs(R[i]));
+    if (top > 1) for (let i = 0; i < L.length; i++) { L[i] /= top; R[i] /= top; }
+    return out;
+  }
   async function decodeAudio(file) {
-    const buf = await file.arrayBuffer();
+    const buf = await file.arrayBuffer(), mac = aiff(buf); if (mac) return mac;
     try { return await ac().decodeAudioData(buf); }
     catch { // fall back to mediabunny for containers the browser's decoder refuses
-      const M = await lib('mb');
-      const input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
+      const { M, input } = await vinput(file);
       const t = await input.getPrimaryAudioTrack();
-      if (!t) throw new Error(file.name + ' has no audio track.');
+      if (!t) throw new Error(file.name + ' has no sound in it.');
       const parts = [];
-      for await (const { buffer } of new M.AudioBufferSink(t).buffers()) parts.push(buffer);
+      try { for await (const { buffer } of new M.AudioBufferSink(t).buffers()) parts.push(buffer); } catch { }   // keep what could be read of a damaged file
+      if (!parts.length) throw new Error('The sound in ' + file.name + ' could not be read. The file may be damaged.');
       return concatAudio(parts);
     }
   }
   function concatAudio(parts, gap = 0) {
+    if (parts.some(p => p.numberOfChannels !== parts[0].numberOfChannels)) parts = parts.map(stereo);
     const sr = parts[0].sampleRate, ch = Math.max(...parts.map(p => p.numberOfChannels));
     const len = parts.reduce((s, p) => s + Math.round(p.duration * sr), 0) + Math.round(gap * sr) * (parts.length - 1);
     const out = new AudioBuffer({ length: Math.max(1, len), numberOfChannels: ch, sampleRate: sr });
@@ -219,7 +262,7 @@ window.FB = (() => {
     return out;
   }
   async function mp3(buffer, kbps = 192, onP) {
-    await lib('mp3');
+    await lib('mp3'); buffer = stereo(buffer);
     const ch = Math.min(2, buffer.numberOfChannels), sr = buffer.sampleRate;
     const okRates = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000];
     if (!okRates.includes(sr)) buffer = resampleSync(buffer, 44100);
@@ -258,11 +301,15 @@ window.FB = (() => {
 
   // ---- video (mediabunny) ----
   async function vinput(file) {
-    const M = await lib('mb');
-    return { M, input: new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS }) };
+    const M = await lib('mb'), input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
+    if (!file.size) throw new Error(file.name + ' is empty.');
+    if (!await input.canRead().catch(() => false)) throw new Error(/^(avi|wmv|flv|mpe?g)$/.test(ext(file.name)) ? file.name + ' is an old kind of video (' + ext(file.name).toUpperCase() + ') that Filebench can’t open.' : file.name + ' could not be opened as a video or sound. The file may be damaged or not finished downloading.');
+    try { await input.getTracks(); } catch { throw new Error(file.name + ' is damaged or not finished downloading, so it can’t be opened.'); }
+    return { M, input };
   }
   async function convert(file, { format = 'mp4', video = {}, audio = {}, trim } = {}, onP) {
     const { M, input } = await vinput(file);
+    if ((video.width || video.height || video.rotate || video.crop) && !await input.getPrimaryVideoTrack()) throw new Error(file.name + ' has sound but no picture.');
     const fmt = format === 'webm' ? new M.WebMOutputFormat() : format === 'mov' ? new M.MovOutputFormat() : new M.Mp4OutputFormat();
     const output = new M.Output({ format: fmt, target: new M.BufferTarget() });
     const c = await M.Conversion.init({ input, output, video, audio, trim, showWarnings: false });
@@ -342,7 +389,7 @@ window.FB = (() => {
   }
   function parseTime(s) {
     s = String(s ?? '').trim(); if (!s) return null;
-    const p = s.split(':').map(Number); if (p.some(isNaN)) throw new Error('Times look like 1:05 or 65.5 (seconds).');
+    const p = s.split(':').map(x => /^\s*(\d+\.?\d*|\.\d+)\s*$/.test(x) ? +x : NaN); if (p.some(isNaN)) throw new Error('Times look like 1:05 or 65.5 (seconds).');
     return p.reduce((a, v) => a * 60 + v, 0);
   }
   const fmtTime = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = (s % 60).toFixed(1).padStart(4, '0'); return m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ':' + r : m + ':' + r; };
@@ -362,20 +409,31 @@ window.FB = (() => {
   // ---- PDF ----
   async function pdflib() { await lib('pdflib'); return window.PDFLib; }
   async function pdfjs() { await lib('pdfjs'); return window.pdfjsLib; }
+  // the library leaves the old lock's records behind, and then takes the saved copy for a locked file. Drop them.
+  function unlocked(P, doc) {
+    const N = P.PDFName.of;
+    for (const [ref, o] of doc.context.enumerateIndirectObjects()) { const d = o?.dict instanceof Map ? o : o?.dict; if (d?.get && (d.get(N('Filter')) === N('Standard') || (d.get(N('Encrypt')) && d.get(N('Root'))))) doc.context.delete(ref); }
+    return doc;
+  }
   async function loadPdf(file, password) {
     const P = await pdflib();
     const bytes = await file.arrayBuffer();
     let doc;
-    try { doc = await P.PDFDocument.load(bytes, { ignoreEncryption: true }); }
+    try { doc = await P.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false }); }
     catch { throw new Error(file.name + ' could not be read as a PDF.'); }
     if (!doc.isEncrypted) return doc;
-    let open;
-    try { open = await P.PDFDocument.load(bytes, { password: password || '' }); }
+    // opened in place, so forms and links stay; it's saved without the lock
+    try { return unlocked(P, await P.PDFDocument.load(bytes, { password: password || '', updateMetadata: false })); }
     catch { throw new Error(password ? file.name + ': the password is wrong.' : file.name + ' is password-protected. Open it with Remove password first.'); }
-    const clean = await P.PDFDocument.create(); // copy pages out so the result is fully decrypted
-    (await clean.copyPages(open, open.getPageIndices())).forEach(p => clean.addPage(p));
-    return clean;
   }
+  // the same file for looking at and reading its words, with messages people can use
+  async function openPdf(file, password) {
+    const J = await pdfjs(), data = new Uint8Array(await file.arrayBuffer());
+    try { return await J.getDocument({ data, password, isEvalSupported: false }).promise; }
+    catch (e) { throw new Error(e?.name !== 'PasswordException' ? file.name + ' could not be read as a PDF.' : password ? file.name + ': the password is wrong.' : file.name + ' is password-protected. Open it with Remove password first.'); }
+  }
+  // the letters a PDF's built-in fonts can draw
+  const WINANSI = /^[\t\n\r\x20-\x7E\xA0-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/;
   // a PDF form, keeping its boxes: forms locked against changes (but not against opening) are opened in place,
   // since copying the pages out would drop the form. xfa: made for Adobe Reader, maybe with no normal boxes.
   async function loadForm(file) {
@@ -383,7 +441,7 @@ window.FB = (() => {
     let doc;
     try { doc = await P.PDFDocument.load(bytes, { ignoreEncryption: true }); } catch { throw new Error(file.name + ' could not be read as a PDF.'); }
     if (doc.isEncrypted) {
-      try { doc = await P.PDFDocument.load(bytes, { password: '' }); }
+      try { doc = unlocked(P, await P.PDFDocument.load(bytes, { password: '' })); }
       catch { throw new Error(file.name + ' needs a password to open. Open it with Remove password first.'); }
     }
     let xfa = false;
@@ -392,8 +450,7 @@ window.FB = (() => {
   }
   const XFA_ONLY = 'This form is made for Adobe Acrobat Reader only (an XFA form), so Filebench can’t fill it. Open it in Adobe Acrobat Reader instead.';
   async function renderPages(file, scale, each, password) {
-    const J = await pdfjs();
-    const doc = await J.getDocument({ data: new Uint8Array(await file.arrayBuffer()), password, isEvalSupported: false }).promise;
+    const doc = await openPdf(file, password);
     for (let i = 1; i <= doc.numPages; i++) {
       const pg = await doc.getPage(i), vp = pg.getViewport({ scale });
       const c = canvas(vp.width, vp.height), x = c.getContext('2d');
@@ -414,5 +471,5 @@ window.FB = (() => {
     return out;
   }
 
-  return { tools, add: t => tools.push(t), setDesktop: d => { desk = d; }, lib, esc, size, base, ext, rename, save, openSaved, savedNote, copy, zipOf, toast, bitmap, canvas, toBlob, fmtOf, gif, ac, decodeAudio, concatAudio, resample: resampleSync, mp3, audioOut, offline, vinput, convert, vinfo, render, parseTime, fmtTime, ratioOf, cropRect, pdflib, pdfjs, loadPdf, loadForm, XFA_ONLY, renderPages, ranges };
+  return { tools, add: t => tools.push(t), setDesktop: d => { desk = d; }, lib, esc, size, base, ext, rename, num, readText, unique, stereo, save, openSaved, savedNote, copy, zipOf, toast, bitmap, canvas, toBlob, fmtOf, gif, ac, decodeAudio, concatAudio, resample: resampleSync, mp3, audioOut, offline, vinput, convert, vinfo, render, parseTime, fmtTime, ratioOf, cropRect, pdflib, pdfjs, loadPdf, openPdf, WINANSI, loadForm, XFA_ONLY, renderPages, ranges };
 })();

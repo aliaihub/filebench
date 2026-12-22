@@ -4,7 +4,7 @@
   const pro = t => t.pro ? ' <em class="pro">Pro</em>' : '';   // Filebench Pro tools carry a label
   const CATS = [['video', 'Video', 'Compress, convert, cut and caption'], ['audio', 'Audio', 'Convert, trim, clean and level'], ['image', 'Images', 'Shrink, resize, redact and polish'], ['pdf', 'PDF', 'Merge, sign, protect and organize'], ['text', 'Text', 'Count, compare and tidy'], ['dev', 'Developer', 'Format, decode, hash and generate'], ['files', 'Files', 'Zip, rename and de-duplicate']];
   const tools = F.tools, byId = Object.fromEntries(tools.map(t => [t.id, t]));
-  const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('fb.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('fb.' + k, JSON.stringify(v)); } catch { } } };
+  const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('fb.' + k)) ?? d; return Array.isArray(d) && !Array.isArray(v) ? d : v; } catch { return d; } }, set(k, v) { try { localStorage.setItem('fb.' + k, JSON.stringify(v)); } catch { } } };
   let carry = [], view = null, dropTo = null, pending = null;
   // Files handed from one screen to another. Kept in memory and in IndexedDB, because the
   // viewer around this page may reload it when the #hash changes.

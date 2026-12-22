@@ -21,7 +21,7 @@
   }
   // text of a PDF's pages: its own text where it has some, otherwise read from the page picture
   async function pdfText(file, { pages = Infinity, lang = '', progress } = {}) {
-    const J = await F.pdfjs(), doc = await J.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+    const doc = await F.openPdf(file);
     const n = Math.min(doc.numPages, pages), out = [];
     let read = false;
     for (let i = 1; i <= n; i++) {
@@ -125,7 +125,7 @@
   F.add({
     id: 'sort-documents', cat: 'files', name: 'Sort documents',
     d: 'Drop a pile of scans and PDFs. Filebench works out what each one is (passport, pay stub, lease, bill…), finds its dates, and sorts them into named folders. All on your computer.',
-    kw: 'organize organise classify paperwork identify passport bill statement lease receipt folders rename', accept: IMG + ',' + PDF, all: true, min: 1,
+    kw: 'organize organise classify paperwork identify passport bill statement lease receipt folders rename', accept: IMG + ',' + PDF, multi: true, all: true, min: 1,
     opts: [{ k: 'rename', l: 'File names', t: 'sel', v: 'yes', o: [['yes', 'Add the kind and date'], ['no', 'Keep the original names']] }],
     async run(files, o, p) {
       const rows = [], items = [];
@@ -225,7 +225,7 @@
         throw new Error('This needs the AI on this computer. Download it once from the AI panel (the AI button at the top), then try again.');
       }
       p(0.05);
-      let text = /\.txt$/i.test(f.name) || f.type === 'text/plain' ? await f.text()
+      let text = /\.txt$/i.test(f.name) || f.type === 'text/plain' ? await F.readText(f)
         : isPdf(f) ? (await pdfText(f, { pages: 8, progress: x => p(0.05 + x * 0.35) })).pages.join('\n\n') : await textOf(f);
       text = text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
       if (text.length < 20) throw new Error('No words found in it. If it’s a photo, try a sharper, straighter one.');

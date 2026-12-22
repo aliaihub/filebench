@@ -133,9 +133,9 @@
   const GENERIC = /^(text|field|check ?box|fill|untitled|radio|dropdown|combo|list|button|txt|tf|cb)\s*\d*$/i;
   const SECTION = /^(part|section|step|schedule|appendix)\s*[\w\d]{1,4}\b|^[A-Z]\s*[.)\-–—:]\s+\S|^\d{1,2}\s*[.)]\s+[A-Z]/i;
   async function readForm(file) {
-    const L = await F.pdflib(), { doc, xfa, bytes } = await F.loadForm(file);
-    const form = doc.getForm(), all = form.getFields(), pages = doc.getPages(), J = await F.pdfjs();
-    const pdf = await J.getDocument({ data: new Uint8Array(bytes.slice(0)), isEvalSupported: false, password: '' }).promise;
+    const L = await F.pdflib(), { doc, xfa } = await F.loadForm(file);
+    const form = doc.getForm(), all = form.getFields(), pages = doc.getPages();
+    const pdf = await F.openPdf(file, '');
     const words = [];
     for (let i = 1; i <= Math.min(pdf.numPages, 30); i++) words[i - 1] = (await (await pdf.getPage(i)).getTextContent()).items.filter(t => t.str.trim()).map(t => ({ s: t.str.trim(), x: t.transform[4], y: t.transform[5], w: t.width, h: t.height || Math.abs(t.transform[3]) }));
     const kind = f => f instanceof L.PDFCheckBox ? 'check' : f instanceof L.PDFRadioGroup ? 'radio' : f instanceof L.PDFDropdown || f instanceof L.PDFOptionList ? 'list' : f instanceof L.PDFTextField ? 'text' : '';
@@ -295,7 +295,7 @@
   const source = k => { const d = profile.details[k.split(':')[0]]; return k.startsWith('full_name') && !d ? 'your given and family names' : d?.from ? 'from ' + d.from : 'typed by you'; };
 
   // the letters the PDF's built-in font can draw; others are left for the PDF reader to draw
-  const WINANSI = /^[\t\n\r\x20-\x7E\xA0-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]*$/;
+  const WINANSI = F.WINANSI;
   // fill a fresh copy of the original with the answers; boxes that refuse an answer are reported, not hidden
   async function fillCopy(file, answers, flatten) {
     const put = async () => {

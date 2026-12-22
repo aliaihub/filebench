@@ -13,6 +13,16 @@
 - **Saved files.** A new page lists what's in your `Downloads\Filebench` folder, newest first. Click a file to open it, or show it in its folder.
 - **iPhone photos (HEIC) open** in the image tools, using the decoder built into Windows.
 - **Fixed:** a file you had just used could be added again when you reopened the same tool.
+- **Fixed:** PDFs from phone photos come out the right way up, and images with the wrong file ending still open.
+- **Fixed:** watermarks and page numbers land in the right place on turned or cropped pages, long ones shrink to fit, and any alphabet works.
+- **Fixed:** removing a PDF password keeps the form boxes. Forms can be corrected and saved again, and answers in any alphabet are kept.
+- **Fixed:** clearing a PDF’s details now removes all of them, including dates and hidden copies.
+- **Fixed:** blur and pixelate in **Redact** only ever draw average colours. Black box is still the one to use for passwords, ID and card numbers.
+- **Fixed:** surround sound keeps the voices when it’s turned into MP3, AIFF files open, and overlapping subtitles all show.
+- **Fixed:** long numbers in JSON and CSV keep every digit, link cleaning leaves other links alone, and word counts work in every language.
+- **Fixed:** damaged, empty or locked files now get a clear message in every tool.
+- **Fixed:** a very long note in **Sign PDF** is no longer cut off. Its letters get smaller so all of it fits.
+- **Fixed:** a deadline without a year, when this year’s day has already passed, is asked about instead of guessed.
 
 ## 0.2.0
 

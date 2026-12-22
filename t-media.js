@@ -1,6 +1,6 @@
 // Video and audio tools.
 {
-  const F = FB, V = 'video/*,.mp4,.mov,.mkv,.webm,.m4v,.avi', A = 'audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac,.aiff';
+  const F = FB, V = 'video/*,.mp4,.mov,.mkv,.webm,.m4v,.avi', A = 'audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac,.aiff,.aif';
   const fmtOpt = { k: 'fmt', l: 'Save as', t: 'sel', v: 'mp4', o: [['mp4', 'MP4'], ['webm', 'WebM']] };
   const qOpt = { k: 'q', l: 'Quality', t: 'sel', v: 'medium', o: [['low', 'Smallest file'], ['medium', 'Balanced'], ['high', 'Best looking']] };
   const Q = (M, q) => ({ verylow: M.QUALITY_VERY_LOW, low: M.QUALITY_LOW, medium: M.QUALITY_MEDIUM, high: M.QUALITY_HIGH }[q]);
@@ -33,14 +33,15 @@
       if (blob.size > limit) r.note = 'Got as close as it could: ' + F.size(blob.size) + '. Trim the video to get under ' + o.target + ' MB.';
       return r;
     } });
-  F.add({ id: 'convert-video', cat: 'video', name: 'Convert video', d: 'Turn MOV, MKV, WebM or AVI-like files into MP4 or WebM that play everywhere.', kw: 'mov to mp4 mkv webm format', accept: V, multi: true,
+  F.add({ id: 'convert-video', cat: 'video', name: 'Convert video', d: 'Turn MOV, MKV or WebM files into MP4 or WebM that play everywhere.', kw: 'mov to mp4 mkv webm format', accept: V, multi: true,
     opts: [fmtOpt, { ...qOpt, v: 'high' }],
     async run(f, o, p) { const M = await F.lib('mb'); return vout(f, o, '', await F.convert(f, { format: o.fmt, video: { bitrate: Q(M, o.q) } }, p)); } });
   F.add({ id: 'trim-video', cat: 'video', name: 'Trim video', d: 'Cut the start and end off a clip: drag the handles, or type times like 0:12.', kw: 'cut clip shorten', accept: V, pv: 'trim',
     opts: [{ k: 'start', l: 'Start', t: 'txt', v: '0:00', ph: '0:00' }, { k: 'end', l: 'End (blank = to the end)', t: 'txt', v: '', ph: '1:30' }, fmtOpt],
     async run(f, o, p) {
       const s = F.parseTime(o.start) || 0, e = F.parseTime(o.end); if (e !== null && e <= s) throw new Error('End must be after start.');
-      return vout(f, o, 'trim', await F.convert(f, { format: o.fmt, trim: { start: s, end: e ?? undefined } }, p));
+      const { dur } = await F.vinfo(f); if (s >= dur) throw new Error('Start is past the end of the video (' + F.fmtTime(dur) + ').');
+      return vout(f, o, 'trim', await F.convert(f, { format: o.fmt, trim: { start: s, end: e === null ? undefined : Math.min(e, dur) } }, p));
     } });
   F.add({ id: 'resize-video', cat: 'video', name: 'Resize video', d: 'Change a video to an exact size, or scale it down by its longest side.', kw: 'scale dimensions 1080 720', accept: V, multi: true,
     opts: [{ k: 'w', l: 'Width (px)', t: 'num', v: 1280 }, { k: 'h', l: 'Height (px, blank = keep ratio)', t: 'num', v: '' }, { k: 'fit', l: 'If the shape differs', t: 'sel', v: 'contain', o: [['contain', 'Fit inside (bars)'], ['cover', 'Fill and crop'], ['fill', 'Stretch']] }, fmtOpt],
@@ -102,7 +103,8 @@
     } });
   F.add({ id: 'media-info', cat: 'video', name: 'Media info', d: 'See codec, size, frame rate, bitrate, duration and tags of any video or audio file.', kw: 'codec metadata details resolution fps bitrate', accept: V + ',' + A, multi: true, opts: [],
     async run(f) {
-      const i = await F.vinfo(f), L = [['File', f.name], ['Size', F.size(f.size)], ['Container', await i.input.getMimeType()], ['Duration', F.fmtTime(i.dur)], ['Overall bitrate', Math.round(f.size * 8 / i.dur / 1000) + ' kbps']];
+      if (/\.aiff?$/i.test(f.name)) { const b = await F.decodeAudio(f); return { text: [['File', f.name], ['Size', F.size(f.size)], ['Container', 'AIFF'], ['Duration', F.fmtTime(b.duration)], ['Audio', b.sampleRate + ' Hz, ' + b.numberOfChannels + ' ch']].map(([k, v]) => k.padEnd(16) + v).join('\n') }; }
+      const i = await F.vinfo(f), L = [['File', f.name], ['Size', F.size(f.size)], ['Container', await i.input.getMimeType()], ['Duration', F.fmtTime(i.dur)], ['Overall bitrate', i.dur ? Math.round(f.size * 8 / i.dur / 1000) + ' kbps' : '—']];
       if (i.v) { const st = await i.v.computePacketStats(200); L.push(['Video', (i.v.codec || '?') + ', ' + i.w + '×' + i.h], ['Frame rate', st.averagePacketRate.toFixed(2) + ' fps'], ['Video bitrate', Math.round(st.averageBitrate / 1000) + ' kbps'], ['Rotation', i.v.rotation + '°']); }
       if (i.a) L.push(['Audio', (i.a.codec || '?') + ', ' + i.a.sampleRate + ' Hz, ' + i.a.numberOfChannels + ' ch']);
       try { const tags = await i.input.getMetadataTags(); for (const [k, v] of Object.entries(tags)) if (typeof v === 'string' || typeof v === 'number') L.push([k, String(v)]); else if (v instanceof Date) L.push([k, v.toLocaleString()]); } catch { }
@@ -114,10 +116,10 @@
       const vf = files.find(f => /^video/.test(f.type) || /\.(mp4|mov|mkv|webm|m4v)$/i.test(f.name)), af = files.find(f => f !== vf);
       if (!vf || !af) throw new Error('Add one video and one audio file.');
       const i = await F.vinfo(vf), sr = 48000, n = Math.round(i.dur * sr), mixed = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: sr });
-      let nb = await F.decodeAudio(af); if (nb.sampleRate !== sr) nb = F.resample(nb, sr);
+      let nb = F.stereo(await F.decodeAudio(af)); if (nb.sampleRate !== sr) nb = F.resample(nb, sr);
       const g = (+o.vol || 0) / 100;
       for (let c = 0; c < 2; c++) { const d = mixed.getChannelData(c), s = nb.getChannelData(Math.min(c, nb.numberOfChannels - 1)); for (let k = 0; k < n; k++) d[k] = k < s.length ? s[k] * g : o.loop ? s[k % s.length] * g : 0; }
-      if (o.mode === 'mix' && i.a) { const orig = F.concatAudio([await F.decodeAudio(vf)]); for (let c = 0; c < 2; c++) { const d = mixed.getChannelData(c), s = orig.getChannelData(Math.min(c, orig.numberOfChannels - 1)), k2 = orig.sampleRate / sr; for (let k = 0; k < n; k++) d[k] += (s[Math.floor(k * k2)] || 0); } }
+      if (o.mode === 'mix' && i.a) { const orig = F.stereo(await F.decodeAudio(vf)); for (let c = 0; c < 2; c++) { const d = mixed.getChannelData(c), s = orig.getChannelData(Math.min(c, orig.numberOfChannels - 1)), k2 = orig.sampleRate / sr; for (let k = 0; k < n; k++) d[k] += (s[Math.floor(k * k2)] || 0); } }
       const [w, h] = capSize(i.w, i.h, 1920);
       return [{ name: F.rename(vf.name, o.fmt, 'new-audio'), blob: await F.render([{ input: i.input, dur: i.dur, audioBuffer: mixed }], { w, h, format: o.fmt, quality: 'high' }, p) }];
     } });
@@ -126,12 +128,12 @@
     async run(files, o, p) {
       const sf = files.find(f => /\.(srt|vtt)$/i.test(f.name)), vf = files.find(f => f !== sf);
       if (!sf || !vf) throw new Error('Add one video and one .srt or .vtt file.');
-      const cues = parseSubs(await sf.text()); if (!cues.length) throw new Error('No captions found in ' + sf.name + '.');
+      const cues = parseSubs(await F.readText(sf)); if (!cues.length) throw new Error('No captions found in ' + sf.name + '.');
       const i = await F.vinfo(vf), [w, h] = capSize(i.w, i.h, 1920), fs = Math.round(h * (+o.size || 5) / 100);
       const draw = (x, W, H, t) => {
-        const c = cues.find(q => t >= q.s && t < q.e); if (!c) return;
+        const now = cues.filter(q => t >= q.s && t < q.e); if (!now.length) return;
         x.font = '600 ' + fs + 'px Inter, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-        const lines = wrap(x, c.t, W * .86), lh = fs * 1.25, y0 = o.posn === 'top' ? H * .06 + lh / 2 : H - H * .07 - lh * (lines.length - .5);
+        const lines = now.flatMap(c => c.t.split('\n')).flatMap(s => wrap(x, s, W * .86)), lh = fs * 1.25, y0 = o.posn === 'top' ? H * .06 + lh / 2 : H - H * .07 - lh * (lines.length - .5);
         lines.forEach((ln, k) => {
           const y = y0 + k * lh, tw = x.measureText(ln).width;
           if (o.box === 'box') { x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(W / 2 - tw / 2 - fs * .35, y - lh / 2, tw + fs * .7, lh); }
@@ -202,7 +204,7 @@
     for (let k = 0; k + W <= L.length; k += W) { let s = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let j = k; j < k + W; j++) s += d[j] * d[j]; } rms.push(Math.sqrt(s / W / b.numberOfChannels)); }
     const loudW = rms.filter(r => r > .003); if (!loudW.length) return;
     const cur = 20 * Math.log10(Math.sqrt(loudW.reduce((a, r) => a + r * r, 0) / loudW.length)), g = 10 ** ((target - cur) / 20);
-    for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let k = 0; k < d.length; k++) { const v = d[k] * g; d[k] = Math.tanh(v * 1.1) / Math.tanh(1.1); } }
+    for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let k = 0; k < d.length; k++) { const v = d[k] * g, a = Math.abs(v); d[k] = a > .8 ? Math.sign(v) * (.8 + .18 * Math.tanh((a - .8) / .18)) : v; } }
   }
   function gate(b, depthDb) {
     const sr = b.sampleRate, W = Math.round(sr * .02), n = Math.ceil(b.length / W), env = new Float32Array(n);
@@ -233,13 +235,14 @@
   }
   function parseSubs(txt) {
     const ts = s => { const m = s.trim().match(/(?:(\d+):)?(\d+):(\d+)[,.](\d+)/); return m ? (+(m[1] || 0)) * 3600 + +m[2] * 60 + +m[3] + +('0.' + m[4]) : NaN; };
-    return txt.replace(/\r/g, '').split(/\n\s*\n/).map(b => { const L = b.split('\n'), i = L.findIndex(l => l.includes('-->')); if (i < 0) return null; const [a, z] = L[i].split('-->'); return { s: ts(a), e: ts(z), t: L.slice(i + 1).join(' ').replace(/<[^>]+>/g, '').trim() }; }).filter(c => c && !isNaN(c.s) && c.t);
+    return txt.replace(/\r/g, '').split(/\n\s*\n/).map(b => { const L = b.split('\n'), i = L.findIndex(l => l.includes('-->')); if (i < 0) return null; const [a, z] = L[i].split('-->'); return { s: ts(a), e: ts(z), t: L.slice(i + 1).join('\n').replace(/<[^>]+>/g, '').trim() }; }).filter(c => c && !isNaN(c.s) && c.t);
   }
   function wrap(x, t, max) { const out = []; let line = ''; for (const w of t.split(/\s+/)) { const tryL = line ? line + ' ' + w : w; if (x.measureText(tryL).width > max && line) { out.push(line); line = w; } else line = tryL; } if (line) out.push(line); return out; }
   function stamp(x, W, H, o) {
-    const fs = Math.max(10, Math.round(H * (+o.size || 4) / 100)), m = fs;
-    x.save(); x.globalAlpha = Math.min(1, Math.max(0, (+o.op || 70) / 100)); x.font = '700 ' + fs + 'px Inter, Arial, sans-serif'; x.textBaseline = 'middle';
-    const tw = x.measureText(o.txt).width, pos = { br: [W - m - tw, H - m - fs / 2], bl: [m, H - m - fs / 2], tr: [W - m - tw, m + fs / 2], tl: [m, m + fs / 2], c: [(W - tw) / 2, H / 2] }[o.corner] || [m, m];
+    let fs = Math.max(10, Math.round(H * (+o.size || 4) / 100)); const m = Math.min(fs, W * .05);
+    x.save(); x.globalAlpha = Math.min(1, Math.max(0, F.num(o.op, 70) / 100)); x.font = '700 ' + fs + 'px Inter, Arial, sans-serif'; x.textBaseline = 'middle';
+    let tw = x.measureText(o.txt).width; if (tw > W - m * 2) { fs *= (W - m * 2) / tw; x.font = '700 ' + fs + 'px Inter, Arial, sans-serif'; tw = x.measureText(o.txt).width; }   // a long name shrinks to fit
+    const pos = { br: [W - m - tw, H - m - fs / 2], bl: [m, H - m - fs / 2], tr: [W - m - tw, m + fs / 2], tl: [m, m + fs / 2], c: [(W - tw) / 2, H / 2] }[o.corner] || [m, m];
     x.lineWidth = Math.max(2, fs / 8); x.strokeStyle = 'rgba(0,0,0,.6)'; x.strokeText(o.txt, ...pos); x.fillStyle = o.col || '#fff'; x.fillText(o.txt, ...pos); x.restore();
   }
   F.stamp = stamp;
