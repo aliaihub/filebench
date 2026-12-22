@@ -20,8 +20,9 @@
     const o = F.canvas(x1 - x0 + 9, y1 - y0 + 9); o.getContext('2d').drawImage(c, 4 - x0, 4 - y0); return o;
   }
   function written(text, font, color, size = 96) {   // text as a picture, so any alphabet works
-    let c = F.canvas(10, 10), x = c.getContext('2d'); x.font = `${size}px ${font}`; const m = x.measureText(text);
-    c = F.canvas(Math.min(6000, Math.ceil(m.width) + size), size * 2); x = c.getContext('2d'); x.font = `${size}px ${font}`; x.fillStyle = color; x.textBaseline = 'middle'; x.fillText(text, size / 2, size); return c;
+    let c = F.canvas(10, 10), x = c.getContext('2d'); x.font = `${size}px ${font}`; let w = x.measureText(text).width;
+    if (w + size > 6000) { size = Math.max(8, Math.floor(size * 6000 / (w + size))); x.font = `${size}px ${font}`; w = x.measureText(text).width; }   // long text gets smaller letters: none of it may be cut off
+    c = F.canvas(Math.min(6000, Math.ceil(w) + size), size * 2); x = c.getContext('2d'); x.font = `${size}px ${font}`; x.fillStyle = color; x.textBaseline = 'middle'; x.fillText(text, size / 2, size); return c;
   }
   function tick() { const c = F.canvas(120, 120), x = c.getContext('2d'); x.strokeStyle = INK.black; x.lineWidth = 15; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(16, 66); x.lineTo(46, 98); x.lineTo(104, 20); x.stroke(); return c; }
   // a signature on paper: what's darker than the paper right around it becomes ink, the rest becomes see-through

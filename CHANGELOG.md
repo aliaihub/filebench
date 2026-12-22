@@ -21,6 +21,8 @@
 - **Fixed:** surround sound keeps the voices when it’s turned into MP3, AIFF files open, and overlapping subtitles all show.
 - **Fixed:** long numbers in JSON and CSV keep every digit, link cleaning leaves other links alone, and word counts work in every language.
 - **Fixed:** damaged, empty or locked files now get a clear message in every tool.
+- **Fixed:** a very long note in **Sign PDF** is no longer cut off. Its letters get smaller so all of it fits.
+- **Fixed:** a deadline without a year, when this year’s day has already passed, is asked about instead of guessed.
 
 ## 0.2.0
 

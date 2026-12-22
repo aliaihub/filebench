@@ -125,7 +125,7 @@ window.FB = (() => {
         const heic = /\.hei[cf]$/i.test(file.name || '') || /hei[cf]/.test(file.type), open = window.FBDesktop?.picture;
         if (heic && open) {   // an iPhone photo: Windows can open it
           try { return await createImageBitmap(new Blob([await open(new Uint8Array(await file.arrayBuffer()))], { type: 'image/jpeg' })); }
-          catch { throw new Error(file.name + ' is an iPhone photo (HEIC), and this computer is missing the Windows add-on that opens them. Install “HEVC Video Extensions” from the Microsoft Store, or on the iPhone choose Settings, Camera, Formats, Most Compatible.'); }
+          catch { throw new Error(file.name + ' is an iPhone photo (HEIC), and this computer is missing the Windows add-on that opens them. Install “HEIF Image Extensions” and “HEVC Video Extensions” from the Microsoft Store, or on the iPhone choose Settings, Camera, Formats, Most Compatible.'); }
         }
         throw new Error(file.name + ' is not an image ' + (window.FBDesktop ? 'Filebench' : 'this browser') + ' can open.');
       }
