@@ -17,6 +17,7 @@ Both run the same tools from the same code.
 - **Drop a file, or pick a task.** With every tool showing, the home screen asks *What do you want to do?*: Email a video, Send on WhatsApp, Make a Reel, Shrink photos, Sign a PDF, and others. When you drop a file, the tasks that fit it light up.
 - **Aim for a size, not a quality number.** Compress video takes a target such as *Under 25 MB (email)*, *16 MB (WhatsApp)* or *10 MB (Discord)*. Compress images takes *Under 200 KB / 500 KB / 1 MB / 2 MB each*. Filebench works out the settings. If a file is already small enough, it keeps the original.
 - **Trim and crop by dragging.** Trim video, Trim audio and Video to GIF show the clip with a timeline and two handles (with a waveform for audio). Crop video and Crop images show a box you can move and resize, locked to 9:16, 1:1, 4:5 or 16:9 if you choose a shape.
+- **Sign in four steps.** Sign PDF shows one step at a time and finds the place to sign for you. Draw your signature, type it, or take a photo of it, then drag it until it looks right. It's kept for next time only if you ask.
 - **Then keep going.** Each result shows how much smaller it got, a before/after slider for images, and the next tools that fit. Every step you chain can be saved as a recipe and rerun on the next file in one go. It comes with three recipes: *Make a Reel or TikTok*, *Share photos safely* and *Photos to a small PDF*.
 - **Saving.** In the app, results go straight to `Downloads\Filebench` with a *Show in folder* button. In a browser they download as usual.
 
@@ -90,6 +91,7 @@ To remove it, click **Drag ring** → **Turn it off**, or run `%USERPROFILE%\.fi
 | `core.js` | Shared helpers: library loading, saving, toasts, crop maths |
 | `t-local.js`, `t-forms.js` | Windows app only: reading text, sorting documents, explaining letters, filling forms |
 | `t-media.js`, `t-image.js`, `t-pdf.js`, `t-text.js` | The tools, grouped by kind |
+| `t-sign.js` | Sign PDF, step by step |
 | `main.js` | Home, tasks, recipes, the tool page, trim and crop editors, results, desktop app, drag ring setup |
 | `ring.cs` | The desktop drag ring for Windows |
 | `style.css` | All styles |
