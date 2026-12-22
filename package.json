@@ -1,7 +1,7 @@
 {
   "name": "filebench",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Filebench as a standalone desktop app (Tauri).",
   "scripts": {
     "web": "node scripts/build-web.mjs",
