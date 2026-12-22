@@ -134,55 +134,6 @@
       ctx.dropzone(el.querySelector('#oz'), P, async fs => { file = fs[0]; pages = []; el.querySelector('#oth').innerHTML = '<p class="hint">Drawing pages…</p>'; try { await F.renderPages(file, .35, async (c, i) => { pages.push({ i: i - 1, c, rot: 0 }); }); draw(); } catch (e) { el.querySelector('#oth').innerHTML = `<p class="err">${F.esc(e.message)}</p>`; } });
     } });
 
-  // ---------- interactive: sign ----------
-  F.add({ id: 'sign-pdf', cat: 'pdf', name: 'Sign PDF', d: 'Draw or type your signature, then click where it goes on the page.', kw: 'signature esign sign document contract', kind: 'custom', accept: P,
-    mount(el, ctx) {
-      el.innerHTML = `<div class="work"><div class="box"><h3>1. Document</h3><div id="sz"></div><h3 style="margin-top:18px">2. Your signature</h3>
-        <div class="opts"><label>Make it by<select id="smode"><option value="draw">Drawing it</option><option value="type">Typing it</option></select></label><label>Ink<input type="color" id="sink" value="#1a2b8c"></label><label class="full" id="stypel" hidden>Name<input type="text" id="stype" value="" placeholder="Your name"></label></div>
-        <canvas id="spad" width="600" height="200" style="width:100%;height:auto;margin-top:12px;border:1px solid var(--line);border-radius:8px;background:#fff;touch-action:none;cursor:crosshair"></canvas>
-        <div class="go"><button class="btn" id="sclr">Clear signature</button><label class="hint" style="display:flex;gap:8px;align-items:center">Size<input type="range" id="ssize" min="10" max="60" value="28"></label></div>
-        <h3 style="margin-top:18px">3. Place and save</h3><div class="opts"><label>Page<select id="spage"></select></label><label class="chk"><input type="checkbox" id="sdate">Add today’s date</label></div>
-        <div class="go"><button class="btn" id="sundo" disabled>Undo last</button><button class="btn pri" id="ssave" disabled>Save signed PDF</button></div><p class="hint">Click the page on the right to place the signature. Place it as many times as you need.</p></div>
-        <div class="box"><div class="stage"><canvas id="spg" width="600" height="800"></canvas></div></div></div>`;
-      const q = s => el.querySelector(s), pad = q('#spad'), px = pad.getContext('2d'), pg = q('#spg'), gx = pg.getContext('2d');
-      let file, pageImgs = [], cur = 0, marks = [], drawn = false, last = null;
-      const pen = () => { px.strokeStyle = q('#sink').value; px.lineWidth = 3.2; px.lineCap = px.lineJoin = 'round'; };
-      const clearPad = () => { px.clearRect(0, 0, pad.width, pad.height); drawn = false; if (q('#smode').value === 'type') typed(); };
-      const typed = () => { px.clearRect(0, 0, pad.width, pad.height); const t = q('#stype').value.trim(); if (!t) { drawn = false; return; } px.fillStyle = q('#sink').value; px.font = 'italic 72px "Brush Script MT","Segoe Script","Snell Roundhand",cursive'; px.textAlign = 'center'; px.textBaseline = 'middle'; px.fillText(t, 300, 105, 570); drawn = true; };
-      const ppt = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
-      pad.onpointerdown = e => { if (q('#smode').value !== 'draw') return; pad.setPointerCapture(e.pointerId); last = ppt(e); pen(); };
-      pad.onpointermove = e => { if (!last) return; const p = ppt(e); px.beginPath(); px.moveTo(...last); px.lineTo(...p); px.stroke(); last = p; drawn = true; };
-      pad.onpointerup = () => last = null;
-      q('#smode').onchange = () => { q('#stypel').hidden = q('#smode').value !== 'type'; clearPad(); };
-      q('#stype').oninput = typed; q('#sink').oninput = () => q('#smode').value === 'type' && typed(); q('#sclr').onclick = clearPad;
-      const sigImage = () => { // trim to content
-        const d = px.getImageData(0, 0, pad.width, pad.height).data; let x0 = pad.width, y0 = pad.height, x1 = 0, y1 = 0;
-        for (let y = 0; y < pad.height; y++) for (let x = 0; x < pad.width; x++) if (d[(y * pad.width + x) * 4 + 3] > 10) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-        if (x1 <= x0) return null; const c = F.canvas(x1 - x0 + 8, y1 - y0 + 8); c.getContext('2d').drawImage(pad, x0 - 4, y0 - 4, c.width, c.height, 0, 0, c.width, c.height); return c;
-      };
-      const show = () => { const im = pageImgs[cur]; if (!im) return; pg.width = im.width; pg.height = im.height; gx.drawImage(im, 0, 0); for (const m of marks.filter(m => m.page === cur)) { gx.drawImage(m.c, m.x * pg.width, m.y * pg.height, m.w * pg.width, m.h * pg.height); if (m.date) { gx.fillStyle = '#222'; gx.font = Math.round(m.h * pg.height * .32) + 'px Inter, Arial'; gx.fillText(m.date, m.x * pg.width, (m.y + m.h * 1.35) * pg.height); } } q('#sundo').disabled = !marks.length; q('#ssave').disabled = !marks.length; };
-      pg.onclick = e => {
-        if (!file) return; const s = sigImage(); if (!s) { F.toast('Draw or type your signature first.'); return; }
-        const r = pg.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height, w = +q('#ssize').value / 100, h = w * s.height / s.width * pg.width / pg.height;
-        marks.push({ page: cur, c: s, x: fx - w / 2, y: fy - h / 2, w, h, date: q('#sdate').checked ? new Date().toLocaleDateString() : '' }); show();
-      };
-      q('#sundo').onclick = () => { marks.pop(); show(); };
-      q('#spage').onchange = () => { cur = +q('#spage').value; show(); };
-      q('#ssave').onclick = async () => {
-        const L = await F.pdflib(), d = await F.loadPdf(file), pages = d.getPages(), font = await d.embedFont(L.StandardFonts.Helvetica);
-        for (const m of marks) {
-          const p = pages[m.page], { width: W, height: H } = p.getSize(), rot = p.getRotation().angle;
-          const img = await d.embedPng(await (await F.toBlob(m.c, 'png')).arrayBuffer());
-          if (rot) F.toast('Note: this page is rotated; check the placement.');
-          p.drawImage(img, { x: m.x * W, y: H - (m.y + m.h) * H, width: m.w * W, height: m.h * H });
-          if (m.date) p.drawText(m.date, { x: m.x * W, y: H - (m.y + m.h * 1.45) * H, size: Math.max(7, m.h * H * .32), font, color: L.rgb(.13, .13, .13) });
-        }
-        ctx.save(F.rename(file.name, 'pdf', 'signed'), new Blob([await d.save()], { type: 'application/pdf' }));
-      };
-      ctx.dropzone(q('#sz'), P, async fs => { file = fs[0]; pageImgs = []; marks = []; await F.renderPages(file, 1.4, async c => { pageImgs.push(c); }); q('#spage').innerHTML = pageImgs.map((_, i) => `<option value="${i}">Page ${i + 1}</option>`).join(''); cur = pageImgs.length - 1; q('#spage').value = cur; show(); });
-      gx.fillStyle = '#888'; gx.fillRect(0, 0, 600, 800); gx.fillStyle = '#fff'; gx.font = '24px Inter'; gx.textAlign = 'center'; gx.fillText('Add a PDF on the left', 300, 400); gx.textAlign = 'start';
-    } });
-
   // ---------- interactive: fill forms ----------
   F.add({ id: 'fill-pdf-form', cat: 'pdf', name: 'Fill PDF form', d: 'Fill in a PDF’s form fields here, then flatten them so the answers print and can’t be changed.', kw: 'form fields acroform flatten application', kind: 'custom', accept: P,
     mount(el, ctx) {
