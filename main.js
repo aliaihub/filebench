@@ -128,7 +128,7 @@
     { k: 'paper', l: 'Paperwork', s: 'PDFs, forms, letters and scans', c: 'pdf', ids: ['sign-pdf', 'fill-pdf-form', 'merge-pdf', 'compress-pdf', 'images-to-pdf', 'read-text', 'explain-letter'] },
     { k: 'books', l: 'Bookkeeping and office', s: 'Combine, split, sort and rename documents', c: 'files', ids: ['merge-pdf', 'split-pdf', 'read-text', 'sort-documents', 'batch-rename', 'find-duplicates', 'make-zip'] },
     { k: 'dev', l: 'Websites and code', s: 'Format, convert, encode and check', c: 'dev', ids: ['json-formatter', 'csv-json', 'base64', 'jwt-decoder', 'regex-tester', 'timestamp', 'uuid', 'hash-text'] },
-    { k: 'simple', l: 'Keep it simple', s: 'Four tools, big buttons and large text', c: 'text', n: 4, ids: ['sign-pdf', 'compress-images', 'read-text', 'explain-letter', 'merge-pdf', 'images-to-pdf'] },
+    { k: 'simple', l: 'Keep it simple', s: 'Four tools, big buttons and large text', c: 'text', n: 4, ids: ['sign-pdf', 'compress-images', 'read-text', 'read-aloud', 'explain-letter', 'merge-pdf', 'images-to-pdf'] },
   ];
   const setTools = s => [...new Set([...tools.filter(t => t.sets?.includes(s.k)).map(t => t.id), ...s.ids])].filter(id => tool(id)).slice(0, s.n || 8);
   let look = store.get('home', null), simple = store.get('simple', false) === true, askRing = false;
@@ -461,7 +461,7 @@
       if (r.blob && (/^image/.test(type) || /^(png|jpe?g|webp|gif|svg)$/.test(e))) { const i = new Image(); i.src = URL.createObjectURL(r.blob); i.alt = r.name; li.append(i); if (r.src && r.src !== r.blob && isImg(r.src)) compare(i, r.src); }
       else if (r.blob && /^(mp4|webm)$/.test(e)) { const v = document.createElement('video'); v.controls = true; v.src = URL.createObjectURL(r.blob); v.preload = 'metadata'; li.append(v); }
       else if (r.blob && /^(mp3|m4a)$/.test(e)) { const a = document.createElement('audio'); a.controls = true; a.src = URL.createObjectURL(r.blob); li.append(a); }
-      if (r.text) { const pre = document.createElement('pre'); pre.textContent = r.text; li.append(pre); }
+      if (r.show) r.show(li); else if (r.text) { const pre = document.createElement('pre'); pre.textContent = r.text; li.append(pre); }
       li.onclick = ev => { const a = ev.target.closest('button')?.dataset.a; if (a === 'save') F.save(r.path || r.name, r.blob); if (a === 'copy') F.copy(r.copy || r.text); };
       ul.append(li);
     };

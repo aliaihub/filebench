@@ -23,11 +23,12 @@ Both run the same tools from the same code.
 
 ### Only in the Windows app
 
-These two tools use the text recognition built into Windows, so they need the Windows app. Nothing is uploaded and nothing is downloaded.
+These tools use the text recognition built into Windows, so they need the Windows app. Nothing is uploaded and nothing is downloaded.
 
 - **Read text in images & scans.** Copies the words out of photos, screenshots and scanned PDFs. It reads any language you've added in Windows settings.
 - **Sort documents.** Drop a pile of scans and PDFs. Filebench reads each one, works out what it is (passport, ID, driver's licence, pay stub, bank statement, tax slip, bill, lease, receipt, insurance, employment letter, medical, school record), finds expiry dates, and gives you a ZIP sorted into folders, plus `summary.csv`. Each result says which words decided it and how sure it is, and it warns about documents that have expired or expire within three months.
 - **Explain a letter.** Drop a letter, bill or official notice. The AI on your computer explains it in plain words: who sent it, what it means, what you need to do and by when. It can answer in 13 languages. Every date and amount in the explanation is looked for in the letter, and any it can't find is flagged at the top. It needs the AI download below.
+- **Read a letter to me.** Shows a letter in large print and reads it aloud with the voices in Windows. Deadlines and appointments are shown on top, with the letter's own words, and can be added to your calendar. It needs no AI download, and *Explain a letter* has it too.
 - **Fill a form for me.** Drop a fillable PDF form, and Filebench fills it from your details. It builds your details from your own documents: a passport's machine-readable lines are read by fixed rules and their check digits, and other documents by the AI on your computer, keeping only values printed in them. You tick each detail before it's kept. Each box shows its answer and where it came from, and you can change any of them before saving a filled copy. The AI only says which detail a box asks for; it never writes an answer. Boxes about someone else are always left for you, whether the label says so ("Spouse's family name") or the section does (a plain "Family name" under *Part B – Your spouse*), and so are signatures. Answers already in the form are kept. Dates are written the way each box asks (DD/MM/YYYY, DD-MMM-YYYY, one letter per box…) and date boxes get a date picker. Locked government PDFs that open without a password can be filled. Not supported yet: printed forms with no boxes, and forms made only for Adobe Acrobat Reader (XFA), which Filebench says it can't fill.
 
 ### AI on this computer
@@ -89,6 +90,7 @@ To remove it, click **Drag ring** → **Turn it off**, or run `%USERPROFILE%\.fi
 | --- | --- |
 | `index.html` | Page, manifest (permissions), script order |
 | `core.js` | Shared helpers: library loading, saving, toasts, crop maths |
+| `t-letters.js` | Windows app only: the dates in a letter, and reading aloud |
 | `t-local.js`, `t-forms.js` | Windows app only: reading text, sorting documents, explaining letters, filling forms |
 | `t-media.js`, `t-image.js`, `t-pdf.js`, `t-text.js` | The tools, grouped by kind |
 | `t-sign.js` | Sign PDF, step by step |

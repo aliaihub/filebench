@@ -30,7 +30,7 @@
       if (own.length > 40 || !D?.ocr) { out.push(own); }
       else {
         const vp = page.getViewport({ scale: 3 }), c = F.canvas(Math.ceil(vp.width), Math.ceil(vp.height));
-        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp, intent: 'print' }).promise;
         out.push((await D.ocr.read(await canvasBytes(c), lang)).text); read = true;
       }
       progress?.(i / n);
@@ -193,6 +193,7 @@
     'dec déc dic dez dis دسامبر ديسمبر ara груд दिसंबर दिसम्बर ਦਸੰਬਰ',
   ].map(m => m.split(' '));
   const monthOf = w => { w = w.toLowerCase().replace(/\.$/, ''); const i = MONTHS.findIndex(m => m.some(x => x[0] === '=' ? w === x.slice(1) : w.startsWith(x))); return i < 0 ? 0 : i + 1; };
+  F.docs.monthOf = monthOf;
   function anyDates(t) {
     t = digits(t);
     const out = new Set(dates(t).all), W = '([\\p{L}\\p{M}]+)', add = (y, m, d) => { const v = m && iso(y, m, +d); if (v) out.add(v); };
@@ -241,7 +242,8 @@
       const warn = check.length ? `Check against the letter: the explanation mentions ${check.map(x => '“' + x + '”').join(', ')}, which ${check.length > 1 ? 'aren’t' : 'isn’t'} in the letter as read.` : '';
       const note = [`Explained by ${model} on this computer in ${r.seconds.toFixed(1)} s.${cut ? ' The letter was long, so only its first part was used.' : ''} AI can make mistakes: check dates and amounts against the letter.${o.lang === 'English' ? '' : ' Small models make more mistakes outside English, so check anything important; Qwen3 8B does best.'}`].filter(Boolean).join(' ');
       const file = (warn ? '⚠ ' + warn + '\n\n' : '') + answer + '\n\n———\nThe letter, as read:\n\n' + text + '\n';
-      return { name: F.rename(f.name, 'txt', 'explained'), blob: new Blob([file], { type: 'text/plain' }), text: (warn ? '⚠ ' + warn + '\n\n' : '') + answer, copy: answer, note };
+      return { name: F.rename(f.name, 'txt', 'explained'), blob: new Blob([file], { type: 'text/plain' }), text: (warn ? '⚠ ' + warn + '\n\n' : '') + answer, copy: answer, note,
+        show: li => F.letters.view(li, { show: answer, letter: text, name: f.name, code: F.letters.CODES[o.lang], heads: SAY[o.lang], warn }) };
     },
   });
 })();

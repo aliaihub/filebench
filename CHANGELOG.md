@@ -7,6 +7,9 @@
 - **Easier to follow.** A dropped file now gets a short list of big choices, your own tools first. **Start over** picks a new set at any time, and search understands phrases such as “join pdf”. **Explain a letter** says it needs a download before you add a letter.
 - **Sign PDF, step by step.** Document, signature, place, save: one thing on the screen at a time. Filebench finds the place to sign and offers to put your signature there. Draw it, type it in any alphabet, or take a photo of it. Add the date, text or a tick, then drag anything to move or resize it. Photos of a paper can be signed too. Your signature is only kept for next time if you ask.
 - **Fixed:** signatures on turned or cropped pages now land where you put them.
+- **Read a letter to me.** Large print, read aloud by the voices in Windows, with each sentence marked as it's read. Works offline and needs no AI download.
+- **Important dates.** Letters now show their deadlines and appointments on top, with the letter's own words, and add them to your calendar with reminders. A date that can be read two ways is asked about, not guessed. Also in **Explain a letter**.
+- **Fixed:** reading a PDF no longer stops while the window is minimised.
 - **Saved files.** A new page lists what's in your `Downloads\Filebench` folder, newest first. Click a file to open it, or show it in its folder.
 - **iPhone photos (HEIC) open** in the image tools, using the decoder built into Windows.
 - **Fixed:** a file you had just used could be added again when you reopened the same tool.
