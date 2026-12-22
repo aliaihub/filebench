@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Choose your tools.** The first time it opens, Filebench asks what you'll use it for and puts about eight tools on the main window. Add, remove or reorder them with **Edit**, or show every tool as before. Everything else stays under **All tools**, in search and in the suggestions for a dropped file.
+- **Keep it simple.** Four big buttons with plain names, larger text, and settings folded away, for anyone who wants less on the screen.
+- **Easier to follow.** A dropped file now gets a short list of big choices, your own tools first. **Start over** picks a new set at any time, and search understands phrases such as “join pdf”. **Explain a letter** says it needs a download before you add a letter.
+- **Fixed:** a file you had just used could be added again when you reopened the same tool.
+
 ## 0.2.0
 
 The first version with **Filebench Pro**. The free tools stay free and nothing changes about them.

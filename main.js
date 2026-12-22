@@ -11,6 +11,7 @@
   const stash = {
     db: () => new Promise((ok, no) => { const r = indexedDB.open('filebench', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }),
     async put(v) { try { const d = await this.db(); await new Promise(ok => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, 'carry'); t.oncomplete = t.onerror = ok; }); } catch { } },
+    async drop(at) { try { const d = await this.db(), st = d.transaction('kv', 'readwrite').objectStore('kv'), r = st.get('carry'); r.onsuccess = () => { if (r.result?.t === at) st.delete('carry'); }; } catch { } },
     async take(id) {
       try { const d = await this.db(); const v = await new Promise(ok => { const t = d.transaction('kv', 'readwrite'), st = t.objectStore('kv'), r = st.get('carry'); r.onsuccess = () => { const v = r.result; if (v && (v.id === id || Date.now() - v.t >= 60e3)) st.delete('carry'); ok(v); }; r.onerror = () => ok(null); });
         return v && v.id === id && Date.now() - v.t < 60e3 ? v.files : []; } catch { return []; }
@@ -22,7 +23,8 @@
     const t = byId[id] || recipeTool(id); if (!t) return;
     if (opts) store.set('o.' + id, { ...store.get('o.' + id, {}), ...opts });
     pendingChain = chain || null;
-    carry = files; if (files.length) stash.put({ id, files, t: Date.now() }); open(t); if (location.hash.slice(1) !== id) location.hash = id;
+    carry = files; if (files.length) { const at = Date.now(); stash.put({ id, files, t: at }); setTimeout(() => stash.drop(at), 2000); }   // still here after 2 s: no reload came, so the copy isn't needed
+    open(t); if (location.hash.slice(1) !== id) location.hash = id;
   }
 
   // ---------- look: one colour and one drawn icon per category ----------
@@ -102,15 +104,131 @@
   // a slim line on every screen of the window version
   const webBar = () => mode !== 'web' ? '' : `<div class="webbar"><span>You’re using Filebench in a window. The desktop app adds the drag ring around files on your desktop and saves straight to your Downloads folder.</span>${desk.d?.install ? '<button class="btn" data-install>Get the app</button>' : ''}</div>`;
 
+  // Plain words for the common tools: [what it does, one short line]. The short line is on the main window; with bigger text
+  // the plain name replaces the tool's name too. Search looks through both. A tool can bring its own with plain: [...].
+  const PLAIN = {
+    'compress-images': ['Make photos smaller', 'For email or a website'], 'resize-images': ['Change a photo’s size', 'Set the width or height'], 'crop-images': ['Crop a photo', 'Cut away the edges'],
+    'remove-metadata': ['Remove a photo’s location', 'Hide where and when it was taken'], 'compress-video': ['Make a video smaller', 'Small enough to send'], 'trim-video': ['Cut a video', 'Keep only the part you want'],
+    'r-reel': ['Make a Reel or TikTok', 'Crop to 9:16, then shrink'], 'video-to-gif': ['Turn a video into a GIF', 'For chats and documents'], 'sign-pdf': ['Sign a document', 'Draw or type your signature'],
+    'fill-pdf-form': ['Fill in a PDF form', 'Type into the boxes'], 'merge-pdf': ['Join PDFs together', 'Many files into one'], 'compress-pdf': ['Make a PDF smaller', 'Small enough to email'],
+    'images-to-pdf': ['Turn photos into a PDF', 'All in one file'], 'read-text': ['Copy words from a picture', 'From photos and scans'], 'explain-letter': ['Explain a letter', 'What it says and what to do'],
+    'split-pdf': ['Split a PDF', 'Into pages or parts'], 'sort-documents': ['Sort my documents', 'Into folders by type'], 'batch-rename': ['Rename many files', 'All in one go'],
+    'find-duplicates': ['Find duplicate files', 'Spot identical copies'], 'make-zip': ['Pack files into a ZIP', 'One file to send'], 'json-formatter': ['Tidy up JSON', 'Format and check it'],
+    'csv-json': ['Turn CSV into JSON', 'Or JSON into CSV'], base64: ['Encode Base64', 'Or decode it'], 'jwt-decoder': ['Read a JWT', 'See what a token holds'], 'regex-tester': ['Test a pattern', 'Try a regex on text'],
+    timestamp: ['Convert a timestamp', 'Unix time and dates'], uuid: ['Make unique IDs', 'As many as you need'], 'hash-text': ['Hash some text', 'SHA-256 and others'],
+  };
+  const plain = t => t.plain || PLAIN[t.id], nameOf = t => simple && plain(t)?.[0] || t.name, shortOf = t => plain(t)?.[1] || t.d.split(/[.:] /)[0].replace(/\.$/, '');
+
+  // ---------- my tools: what the main window shows ----------
+  // Kept in this window's storage: 'home' is null until someone answers the first question, then 'mine' (only the tools
+  // they picked) or 'all' (every tool). The picked tools are the starred ones, in order. 'simple' is bigger text and buttons.
+  // A tool can put itself in a starter set with sets: ['paper'].
+  const SETS = [
+    { k: 'photos', l: 'Photos and video', s: 'Shrink, crop, trim and share', c: 'image', ids: ['compress-images', 'resize-images', 'crop-images', 'remove-metadata', 'compress-video', 'trim-video', 'r-reel', 'video-to-gif'] },
+    { k: 'paper', l: 'Paperwork', s: 'PDFs, forms, letters and scans', c: 'pdf', ids: ['sign-pdf', 'fill-pdf-form', 'merge-pdf', 'compress-pdf', 'images-to-pdf', 'read-text', 'explain-letter'] },
+    { k: 'books', l: 'Bookkeeping and office', s: 'Combine, split, sort and rename documents', c: 'files', ids: ['merge-pdf', 'split-pdf', 'read-text', 'sort-documents', 'batch-rename', 'find-duplicates', 'make-zip'] },
+    { k: 'dev', l: 'Websites and code', s: 'Format, convert, encode and check', c: 'dev', ids: ['json-formatter', 'csv-json', 'base64', 'jwt-decoder', 'regex-tester', 'timestamp', 'uuid', 'hash-text'] },
+    { k: 'simple', l: 'Keep it simple', s: 'Four tools, big buttons and large text', c: 'text', n: 4, ids: ['sign-pdf', 'compress-images', 'read-text', 'explain-letter', 'merge-pdf', 'images-to-pdf'] },
+  ];
+  const setTools = s => [...new Set([...tools.filter(t => t.sets?.includes(s.k)).map(t => t.id), ...s.ids])].filter(id => tool(id)).slice(0, s.n || 8);
+  let look = store.get('home', null), simple = store.get('simple', false) === true, askRing = false;
+  const setLook = v => { look = v; store.set('home', v); };
+  const setSimple = v => { simple = v; store.set('simple', v); document.body.classList.toggle('simple', v); };
+  const favs = () => { const f = store.get('fav', []); return Array.isArray(f) ? f : []; }, isFav = id => favs().includes(id), setFavs = f => store.set('fav', [...new Set(f)]);
+  const mine = () => favs().map(tool).filter(Boolean);
+  const pin = id => { setFavs(isFav(id) ? favs().filter(x => x !== id) : [...favs(), id]); return isFav(id); };
+  document.body.classList.toggle('simple', simple);
+
+  // the first question
+  function askHome(again) {
+    const pick = [...SETS, { k: 'all', l: 'Show me everything', s: `All ${tools.length} tools on one page`, c: 'recipe' }];
+    $('#main').innerHTML = `${webBar()}<div id="setup"></div><section class="ask"><h1>What will you use Filebench for?</h1><p class="lead">${again ? 'This replaces the tools on your main window.' : 'Pick the closest one. You can add more tools later, and every other tool stays one click away.'}${again ? ' <a href="#">Cancel</a>' : ''}</p>
+      <div class="tgrid">${pick.map(s => `<button class="task" data-set="${s.k}">${ico(s.c)}<b>${E(s.l)}</b><span>${E(s.s)}</span></button>`).join('')}</div></section><div id="sugg"></div>`;
+    $('.ask .tgrid').onclick = e => {
+      const k = e.target.closest('[data-set]')?.dataset.set; if (!k) return;
+      const s = SETS.find(x => x.k === k), own = store.get('recipes', []).map(x => x?.id).filter(Boolean);
+      const was = [favs(), look, simple];
+      if (s) setFavs([...(again ? [] : was[0]), ...setTools(s), ...own]);   // the first time, tools starred before stay; people's own recipes always do
+      setLook(s ? 'mine' : 'all'); setSimple(k === 'simple');
+      if (location.hash) location.hash = ''; else home();
+      window.scrollTo(0, 0);
+      if (again) F.toast('Main window changed.', { label: 'Undo', fn: () => { setFavs(was[0]); setLook(was[1]); setSimple(was[2]); if (!view) home(); else side(); } });
+    };
+    dropTo = showSuggest;
+  }
+
+  const tile = t => `<button class="task" data-tool="${t.id}">${ico(t.cat)}<b>${E(nameOf(t))}${pro(t)}</b><span>${E(shortOf(t))}</span></button>`;
+  const allLink = () => `<a class="btn more" href="#all">See all ${tools.length} tools</a>`;
+  const footer = () => { const st = store.get('stats', { files: 0, saved: 0 }); return `<footer class="stats">${st.files ? `<b>${st.files.toLocaleString()}</b> file${st.files === 1 ? '' : 's'} done · <b>${F.size(st.saved)}</b> saved · ` : ''}<b>0 bytes</b> uploaded. Everything runs on this computer.</footer>`; };
+  const dropBox = () => `<div class="drop" id="hdrop"><div class="glyph" aria-hidden="true"></div><strong>Drop a file here</strong><span>and see what you can do with it</span><span class="btn">Choose a file</span><input type="file" multiple aria-label="Choose files"></div>`;
+  function myHome() {
+    const list = mine(), rec = store.get('rec', []).map(tool).filter(t => t && !isFav(t.id)).slice(0, 6);
+    const box = `<div class="tasks"><div class="thead"><h2>${simple ? 'What would you like to do?' : 'My tools'}</h2><a href="#choose" class="btn">${simple ? 'Change' : 'Edit'}</a></div>${list.length ? `<div class="tgrid">${list.map(tile).join('')}</div>` : `<p class="hint">No tools here yet. Choose ${simple ? 'Change' : 'Edit'} to add some.</p>`}</div>`;
+    $('#main').innerHTML = `${webBar()}<div id="sugg"></div><section class="hero mine">${simple ? box + dropBox() : dropBox() + box}</section><div id="setup"></div>
+      ${rec.length && !simple ? `<section class="cont"><h2>Recently used</h2><div class="chips">${rec.map(t => `<a href="#${t.id}">${E(t.name)}</a>`).join('')}</div></section>` : ''}
+      <div class="morerow">${allLink()}</div>${footer()}`;
+    aiNote($('.hero [data-tool=explain-letter] span'), s => { s.textContent = 'Needs a one-time download first'; });
+  }
+  // Explain a letter works only once the AI is downloaded: say so before someone adds a letter, not after
+  async function aiNote(el, say) { if (el && F.ai && !(await F.ai.ready()) && el.isConnected) say(el); }
+  // after any version of the home page is drawn: tiles, dropped files, and files that came in from outside
+  function wireHome() {
+    const g = $('.tgrid'); if (g) g.onclick = e => { const b = e.target.closest('.task'); if (!b) return; const k = b.dataset.tool ? { go: b.dataset.tool } : TASKS[b.dataset.task]; goTool(k.go, homeFiles.filter(f => accepts(tool(k.go), f)), { opts: k.o }); };
+    wireDrop($('#hdrop'), files => showSuggest(files)); dropTo = showSuggest;
+  }
+
+  // every tool, with a star to keep it on the main window. With edit: also what's on the main window now, and its order
+  const catGrid = ([c, name, blurb], ts, stars) => `<section class="cat" id="cat-${c}"><h2>${ico(c)}${name}<small>${ts.length} tools · ${blurb}</small></h2><div class="grid">${ts.map(t => { const a = `<a href="#${t.id}"><b>${E(t.name)}${pro(t)}</b><span>${E(t.d)}</span></a>`; return stars ? `<div class="pinned" data-t="${t.id}">${a}<button class="pin" data-pin="${t.id}">★</button></div>` : a; }).join('')}</div></section>`;
+  function allTools(edit) {
+    view = edit ? '#choose' : '#all'; document.title = (edit ? 'Choose your tools' : 'All tools') + ' · Filebench'; homeFiles = []; dropTo = null;
+    const cats = [['recipe', 'Recipes', 'Several tools in a row, in one go'], ...CATS], of = c => c === 'recipe' ? recipes().map(x => tool(x.id)).filter(Boolean) : tools.filter(t => t.cat === c);
+    $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${edit ? 'Choose your tools' : 'All tools'}</div><div class="thead"><h1>${edit ? 'Choose your tools' : 'All tools'}</h1><a href="${edit ? '#' : '#choose'}" class="btn ${edit ? 'pri' : ''}">${edit ? 'Done' : 'Choose your tools'}</a></div>
+      ${edit ? `<section class="box now"><div class="thead"><h3>On your main window</h3><span><button class="link" data-x="again">Start over</button> <button class="link" data-x="clear">Remove all</button></span></div><ol id="now"></ol>
+        <h3>Add a ready-made set</h3><div class="chips">${SETS.filter(s => s.k !== 'simple').map(s => `<button data-add="${s.k}">${E(s.l)}</button>`).join('')}</div>
+        <label class="chk"><input type="checkbox" id="oall" ${look === 'all' ? 'checked' : ''}> Show every tool on the main window</label><label class="chk"><input type="checkbox" id="osim" ${simple ? 'checked' : ''}> Bigger text and buttons</label></section>` : ''}
+      <p class="lead">Click a star to keep a tool on your main window.</p><input type="text" id="tfind" placeholder="Find a tool, for example shrink" aria-label="Find a tool" autocomplete="off">
+      <div id="tcats">${cats.map(c => catGrid(c, of(c[0]), true)).join('')}</div><p class="hint" id="tnone" hidden>No tool matches that. Try another word.</p>`;
+    const M = $('#main'), marks = () => {
+      if (!$('#tcats')) return;
+      M.querySelectorAll('[data-pin]').forEach(b => { const on = isFav(b.dataset.pin), n = tool(b.dataset.pin).name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', `Keep ${n} on the main window`); b.title = on ? 'On your main window. Click to remove it' : 'Keep on your main window'; });
+      const now = $('#now'); if (!now) return; const list = mine();
+      now.innerHTML = list.map((t, i) => `<li data-id="${t.id}">${ico(t.cat)}<b>${E(t.name)}</b><button data-x="up" aria-label="Move ${E(t.name)} up" title="Move up" ${i ? '' : 'disabled'}>↑</button><button data-x="down" aria-label="Move ${E(t.name)} down" title="Move down" ${i < list.length - 1 ? '' : 'disabled'}>↓</button><button data-x="off" aria-label="Remove ${E(t.name)}" title="Remove">×</button></li>`).join('') || '<li class="hint">Nothing yet. Add a set, or click the stars below.</li>';
+    };
+    const changed = () => { if (edit && look !== 'mine') { setLook('mine'); $('#oall').checked = false; } marks(); side(); };
+    const undoable = (m, was) => F.toast(m, { label: 'Undo', fn: () => { setFavs(was); if ($('#now')) marks(); else if (!view) home(); side(); } });
+    M.onclick = e => {
+      if (view !== '#all' && view !== '#choose') return;
+      const b = e.target.closest('button'); if (!b) return; const was = favs();
+      if (b.dataset.pin) { const on = pin(b.dataset.pin); changed(); if (!edit) F.toast(on ? 'Added to your main window.' : 'Removed from your main window.'); return; }
+      if (b.dataset.add) { const s = SETS.find(x => x.k === b.dataset.add); setFavs([...was, ...setTools(s)]); changed(); return undoable(`${s.l} added.`, was); }
+      const x = b.dataset.x; if (!x) return;
+      if (x === 'again') { askHome(true); return window.scrollTo(0, 0); }
+      if (x === 'clear') { if (!was.length) return; setFavs([]); changed(); return undoable('Your main window is empty.', was); }
+      const id = b.closest('li').dataset.id, list = mine().map(t => t.id), i = list.indexOf(id);
+      if (x === 'off') { list.splice(i, 1); setFavs(list); changed(); $('#now button:not(:disabled)')?.focus(); return undoable('Removed.', was); }
+      const j = x === 'up' ? i - 1 : i + 1; [list[i], list[j]] = [list[j], list[i]]; setFavs(list); changed();
+      const li = $(`#now li[data-id="${id}"]`); (li.querySelector(`[data-x=${x}]:not(:disabled)`) || li.querySelector('button:not(:disabled)')).focus();
+    };
+    if (edit) { $('#oall').onchange = e => { setLook(e.target.checked ? 'all' : 'mine'); side(); }; $('#osim').onchange = e => setSimple(e.target.checked); }
+    $('#tfind').oninput = e => {
+      const q = e.target.value.trim(); let any = false;
+      M.querySelectorAll('#tcats .cat').forEach(c => { let n = 0; c.querySelectorAll('.pinned').forEach(d => { const ok = score({ kw: '', ...tool(d.dataset.t) }, q) > 0; d.hidden = !ok; n += ok; }); c.hidden = !n; any ||= n > 0; });
+      $('#tnone').hidden = any;
+    };
+    marks(); side(); window.scrollTo(0, 0);
+  }
+
   // ---------- sidebar ----------
   function side() {
     const fav = store.get('fav', []).map(tool).filter(Boolean), rec = store.get('rec', []).map(tool).filter(Boolean);
     const link = t => `<a href="#${t.id}" class="${view === t.id ? 'on' : ''}">${E(t.name)}${pro(t)}</a>`;
     let h = '';
-    if (fav.length) h += '<h3>Favourites</h3>' + fav.map(link).join('');
-    if (rec.length) h += '<h3>Recent</h3>' + rec.slice(0, 4).map(link).join('');
-    h += '<h3>Recipes</h3>' + recipes().map(link).join('');
-    h += '<h3>All tools</h3>' + CATS.map(([c, name]) => { const ts = tools.filter(t => t.cat === c); const open = ts.some(t => t.id === view); return `<details ${open ? 'open' : ''}><summary>${name}<small>${ts.length}</small></summary>${ts.map(link).join('')}</details>`; }).join('');
+    const own = look === 'mine', old = rec.filter(t => !own || !fav.includes(t)).slice(0, 4);   // with their own tools, people find recipes under All tools
+    const twice = own && !view;   // the main window already shows these
+    if (fav.length && !twice) h += `<h3>${own ? 'My tools' : 'Favourites'}</h3>` + fav.map(link).join('');
+    if (old.length && !twice) h += '<h3>Recent</h3>' + old.map(link).join('');
+    if (!own) h += '<h3>Recipes</h3>' + recipes().map(link).join('');
+    h += `<h3>All tools</h3><a href="#all" class="${view === '#all' ? 'on' : ''}">See all</a>` + CATS.map(([c, name]) => { const ts = tools.filter(t => t.cat === c); const open = ts.some(t => t.id === view); return `<details ${open ? 'open' : ''}><summary>${name}<small>${ts.length}</small></summary>${ts.map(link).join('')}</details>`; }).join('');
     $('#side').innerHTML = h;
   }
 
@@ -118,29 +236,42 @@
   let homeFiles = [];
   function home() {
     view = null; document.title = 'Filebench'; homeFiles = []; dropTo = null;
-        if (mode === 'web' && !webOk()) return landing();
-    const st = store.get('stats', { files: 0, saved: 0 }), fav = store.get('fav', []).map(tool).filter(Boolean), rec = store.get('rec', []).map(tool).filter(Boolean);
+    if (mode === 'web' && !webOk()) return landing();
+    if (look !== 'all') { if (look === 'mine') { myHome(); wireHome(); } else askHome(); takePending(); setupCard(); side(); return; }
+    const fav = mine(), rec = store.get('rec', []).map(tool).filter(Boolean);
     const cont = [...fav, ...rec.filter(t => !fav.some(x => x.id === t.id))].slice(0, 8);
     $('#main').innerHTML = `${webBar()}<div id="setup"></div>
       <section class="hero">
-        <div class="drop" id="hdrop"><div class="glyph" aria-hidden="true"></div><strong>Drop any file here</strong><span>Filebench shows what it can do with it. Or press Ctrl K to search ${tools.length} tools.</span><input type="file" multiple aria-label="Choose files"></div>
-        <div class="tasks"><h2>What do you want to do?</h2><div class="tgrid">${TASKS.map((k, i) => `<button class="task" data-task="${i}">${ico(k.c)}<b>${E(k.l)}</b><span>${E(k.s)}</span></button>`).join('')}</div></div>
+        ${dropBox()}
+        <div class="tasks"><div class="thead"><h2>What do you want to do?</h2><a href="#choose" class="btn">Choose your tools</a></div><div class="tgrid">${TASKS.map((k, i) => `<button class="task" data-task="${i}">${ico(k.c)}<b>${E(k.l)}</b><span>${E(k.s)}</span></button>`).join('')}</div></div>
       </section>
       <div id="sugg"></div>
       ${cont.length ? `<section class="cont"><h2>Pick up where you left off</h2><div class="chips">${cont.map(t => `<a href="#${t.id}">${fav.some(x => x.id === t.id) ? '★ ' : ''}${E(t.name)}</a>`).join('')}</div></section>` : ''}
       <section class="recs"><h2>${ico('recipe')}Recipes<small>Several tools in a row, in one go. Save your own from any result.</small></h2><div class="rgrid">${recipes().map(r => `<a href="#${r.id}" class="rc"><b>${E(r.name)}</b><span>${r.steps.map(s => E(byId[s.id].name)).join(' → ')}</span></a>`).join('')}</div></section>
-      ${CATS.map(([c, name, blurb]) => { const ts = tools.filter(t => t.cat === c); return `<section class="cat" id="cat-${c}"><h2>${ico(c)}${name}<small>${ts.length} tools · ${blurb}</small></h2><div class="grid">${ts.map(t => `<a href="#${t.id}"><b>${E(t.name)}${pro(t)}</b><span>${E(t.d)}</span></a>`).join('')}</div></section>`; }).join('')}
-      <footer class="stats">${st.files ? `<b>${st.files.toLocaleString()}</b> files done · <b>${F.size(st.saved)}</b> saved · ` : ''}<b>0 bytes</b> uploaded. Everything runs on this computer.</footer>`;
-    $('.tgrid').onclick = e => { const b = e.target.closest('[data-task]'); if (!b) return; const k = TASKS[b.dataset.task]; goTool(k.go, homeFiles.filter(f => accepts(tool(k.go), f)), { opts: k.o }); };
-    const dz = $('#hdrop'); wireDrop(dz, files => showSuggest(files)); dropTo = showSuggest;
-    if (pending) { const fs = pending; pending = null; setTimeout(() => showSuggest(fs)); }
+      ${CATS.map(c => catGrid(c, tools.filter(t => t.cat === c[0]))).join('')}
+      ${footer()}`;
+    wireHome(); takePending();
     setupCard();
     side();
   }
+  function choices(files) {
+    const fit = t => files.every(f => accepts(t.steps ? byId[t.steps[0].id] : t, f)), all = [...new Set([...mine().filter(fit), ...rankTools(suggest(files)), ...recipes().map(x => tool(x.id)).filter(t => t && fit(t))])], n = simple ? 4 : 6, box = $('#sugg'), rest = all.slice(n);
+    box.innerHTML = `<section class="pick"><div class="thead"><h2>${all.length ? `What do you want to do with ${files.length === 1 ? 'this file' : `these ${files.length} files`}?` : 'No tool takes this kind of file yet.'}</h2><button class="btn" data-x="back">Back</button></div>
+      <p class="hint">${files.length === 1 ? E(files[0].name) + ' · ' : ''}${F.size(files.reduce((a, f) => a + f.size, 0))}</p><div class="tgrid">${all.slice(0, n).map(tile).join('')}</div>${rest.length ? `<button class="btn" data-x="more">More choices (${rest.length})</button>` : ''}</section>`;
+    const quiet = v => document.querySelectorAll('.hero, .ask, #setup, .cont, .morerow').forEach(x => { x.hidden = v; }); quiet(true); window.scrollTo(0, 0);
+    box.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.tool) return goTool(b.dataset.tool, files);
+      if (b.dataset.x === 'more') { $('.tgrid', box).insertAdjacentHTML('beforeend', rest.map(tile).join('')); b.remove(); }
+      if (b.dataset.x === 'back') { homeFiles = []; box.innerHTML = ''; quiet(false); }
+    };
+  }
+  function takePending() { if (pending) { const fs = pending; pending = null; setTimeout(() => showSuggest(fs)); } }
   function showSuggest(files) {
     homeFiles = files;
+    if (look !== 'all') return choices(files);
     const s = rankTools(suggest(files)), box = $('#sugg'), rs = recipes().filter(r => files.every(f => accepts(byId[r.steps[0].id], f)));
-    document.querySelectorAll('.task').forEach(b => { const t = tool(TASKS[b.dataset.task].go), fit = t && files.every(f => accepts(t, f)); b.classList.toggle('fit', fit); b.classList.toggle('dim', !fit); });
+    document.querySelectorAll('.hero .task').forEach(b => { const t = tool(b.dataset.tool || TASKS[b.dataset.task].go), fit = t && files.every(f => accepts(t, f)); b.classList.toggle('fit', fit); b.classList.toggle('dim', !fit); });
     box.innerHTML = `<div class="sugg"><p><b>${files.length === 1 ? E(files[0].name) : files.length + ' files'}</b> (${F.size(files.reduce((a, f) => a + f.size, 0))}). ${s.length ? 'Pick a tool, or one of the highlighted tasks:' : 'No tool takes this kind of file yet.'}</p><div class="chips">${[...rs, ...s].slice(0, 18).map(t => `<a href="#${t.id}" data-carry>${t.steps ? '◆ ' : ''}${E(t.name)}</a>`).join('')}</div></div>`;
     box.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     box.querySelectorAll('[data-carry]').forEach(a => a.onclick = e => { e.preventDefault(); goTool(a.getAttribute('href').slice(1), files); });
@@ -179,17 +310,19 @@
   }
 
   // ---------- tool page ----------
+  const starText = on => `<span aria-hidden="true">${on ? '★</span><span class="sl">On my main window' : '☆</span><span class="sl">Add to main window'}</span>`;
   function open(t) {
     view = t.id; document.title = t.name + ' · Filebench';
     const rec = store.get('rec', []).filter(x => x !== t.id); rec.unshift(t.id); store.set('rec', rec.slice(0, 8));
     const fav = store.get('fav', []).includes(t.id), cat = CATS.find(c => c[0] === t.cat) || ['recipe', 'Recipes'];
-    $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${cat[1]}</div><div class="th">${ico(t.cat)}<h1>${E(t.name)}${pro(t)}</h1>${t.user ? '<button class="btn" id="rdel">Delete recipe</button>' : ''}<button class="star ${fav ? 'on' : ''}" id="star" aria-pressed="${fav}" aria-label="Favourite">★</button></div><p class="lead">${E(t.d)}</p>${webBar()}<div id="tool"></div>`;
+    $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${cat[1]}</div><div class="th">${ico(t.cat)}<h1>${E(nameOf(t))}${pro(t)}</h1>${t.user ? '<button class="btn" id="rdel">Delete recipe</button>' : ''}<button class="star ${fav ? 'on' : ''}" id="star" aria-pressed="${fav}" aria-label="Keep on my main window">${starText(fav)}</button></div><p class="lead">${E(t.d)}</p>${webBar()}<div id="tool"></div>`;
     $('#rdel')?.addEventListener('click', () => { store.set('recipes', store.get('recipes', []).filter(r => r.id !== t.id)); F.toast('Recipe deleted.'); location.hash = ''; });
-    $('#star').onclick = () => { let f = store.get('fav', []); f = f.includes(t.id) ? f.filter(x => x !== t.id) : [...f, t.id]; store.set('fav', f); $('#star').classList.toggle('on'); $('#star').setAttribute('aria-pressed', f.includes(t.id)); side(); };
+    $('#star').onclick = () => { const on = pin(t.id); $('#star').classList.toggle('on', on); $('#star').setAttribute('aria-pressed', on); $('#star').innerHTML = starText(on); F.toast(on ? 'Added to your main window.' : 'Removed from your main window.'); side(); };
     const el = $('#tool'); dropTo = null;
     if (t.kind === 'custom') t.mount(el, { dropzone, save: F.save });
     else if (t.kind === 'text') textTool(t, el);
     else fileTool(t, el);
+    if (t.id === 'explain-letter') aiNote(el, () => { el.insertAdjacentHTML('beforebegin', '<div class="note"><span><b>One download first.</b> The AI that reads letters runs on this computer, so it has to be downloaded once. You see the size before anything starts.</span><button class="btn pri">Set it up</button></div>'); $('.note .btn').onclick = () => F.ai.open(); });
     side(); window.scrollTo(0, 0);
   }
 
@@ -242,15 +375,19 @@
     const chain = pendingChain || []; pendingChain = null;
     el.innerHTML = `<div class="work"><div class="box"><h3>1. Add ${t.multi ? 'files' : 'a file'}</h3><div class="drop small" id="fd"><strong>Drop ${t.multi ? 'files' : 'a file'} here</strong><span>or click to choose${t.min > 1 ? ' · at least ' + t.min : ''}</span><input type="file" ${t.multi ? 'multiple' : ''} accept="${E(t.accept)}" aria-label="Choose files"></div><ul class="files" id="fl"></ul><div id="pv" hidden></div>
       ${t.opts?.some(p => p.t !== 'hid') ? '<h3 style="margin-top:20px">2. Options</h3>' : ''}<div class="opts" id="fo"></div>
-      <div class="go"><button class="btn pri" id="go">Start</button><span class="hint">Ctrl Enter</span></div><div class="bar" id="bar" hidden><i></i></div><p class="hint" id="stat"></p></div>
+      <div class="go"><button class="btn pri" id="go">Start</button><span class="hint keys">Ctrl Enter</span></div><div class="bar" id="bar" hidden><i></i></div><p class="hint" id="stat"></p></div>
       <div class="box"><h3>Results</h3><div id="res"><p class="empty">Results show up here, ready to save. Nothing is uploaded.</p></div></div></div>`;
     let pv = null;
     const o = optsForm(t, $('#fo', el), k => pv?.opt(k));
+    // with bigger text, settings that already have a good default are folded away
+    const vis = (t.opts || []).filter(p => p.t !== 'hid');
+    if (simple && !t.pv && vis.length > 2 && vis.every(p => ['sel', 'range', 'chk', 'color'].includes(p.t))) { const fo = $('#fo', el), d = document.createElement('details'); d.className = 'fold'; d.innerHTML = '<summary>Change the settings</summary>'; fo.previousElementSibling.remove(); fo.before(d); d.append(fo); }
     if (t.pv === 'trim') pv = trimEditor($('#pv', el), o, t.opts.some(p => p.k === 'len') ? { s: 'start', len: 'len' } : { s: 'start', e: 'end' });
     if (t.pv === 'crop') pv = cropEditor($('#pv', el), o);
     const list = () => {
       $('#fl', el).innerHTML = files.map((f, i) => `<li>${thumb(f)}<span class="n" title="${E(f.name)}">${E(f.name)}</span><span class="s">${F.size(f.size)}</span>${t.multi && files.length > 1 ? `<button data-a="up" data-i="${i}" aria-label="Move up">↑</button><button data-a="dn" data-i="${i}" aria-label="Move down">↓</button>` : ''}<button data-a="rm" data-i="${i}" aria-label="Remove">✕</button></li>`).join('');
       $('#go', el).disabled = files.length < (t.min || 1);
+      const fd = $('#fd', el); fd.classList.toggle('has', files.length > 0); $('strong', fd).textContent = files.length ? (t.multi ? 'Add more files' : 'Choose a different file') : `Drop ${t.multi ? 'files' : 'a file'} here`;
       $('#go', el).textContent = files.length > 1 && !t.all ? `Start (${files.length} files)` : 'Start';
       pv?.file(files[0], files.length);
     };
@@ -286,7 +423,7 @@
       const shrinks = /compress|shrink|smaller/i.test(t.id + ' ' + (t.kw || '') + ' ' + t.d); // a trim or crop is smaller too, but that's not the point of it
       const i = srcs.reduce((a, f) => a + f.size, 0), out = ok.reduce((a, r) => a + r.blob.size, 0), pct = i && shrinks ? Math.round((1 - out / i) * 100) : 0;
       const w = document.createElement('div'); w.className = 'win' + (pct > 0 ? '' : ' plain');
-      w.innerHTML = pct > 0 ? `<b>${pct}% smaller</b><span>${F.size(i)} → ${F.size(out)} · ${ok.length} file${ok.length > 1 ? 's' : ''} · ${secs}s</span>` : `<b>Done</b><span>${ok.length} file${ok.length > 1 ? 's' : ''} ready · ${secs}s</span>`;
+      w.innerHTML = pct > 0 ? `<b>${pct}% smaller</b><span>${F.size(i)} → ${F.size(out)} · ${ok.length} file${ok.length > 1 ? 's' : ''} · ${secs}s</span>` : `<b>${out >= i && i && t.id.startsWith('compress') ? 'Already small' : 'Done'}</b><span>${ok.length} file${ok.length > 1 ? 's' : ''} ready · ${secs}s</span>`;
       $('#res', el).prepend(w);
     };
     const addResult = r => {
@@ -304,6 +441,7 @@
     };
     const footer = () => {
       const ok = results.filter(r => r.blob); if (!ok.length) return;
+      if (ok.length === 1) $('[data-a=save]', el)?.classList.add('pri');
       const f = document.createElement('div'); f.className = 'pipe';
       const asFiles = ok.map(asFile), next = rankTools(suggest(asFiles).filter(x => x.id !== t.id));
       const steps = [...chain, ...(t.steps || [{ id: t.id, o: Object.fromEntries(Object.entries(used).filter(([k]) => t.opts?.find(p => p.k === k)?.t !== 'pw')) }])];
@@ -319,7 +457,7 @@
         }
         if (a.dataset.a === 'recok') {
           const name = $('#rname', f).value.trim() || 'My recipe', id = 'r-u' + Date.now().toString(36);
-          store.set('recipes', [...store.get('recipes', []), { id, name, steps }]);
+          store.set('recipes', [...store.get('recipes', []), { id, name, steps }]); if (look === 'mine') setFavs([...favs(), id]);
           $('#keep', f).innerHTML = `<span class="hint">Saved. “${E(name)}” is on the home page.</span>`; side();
         }
       };
@@ -485,7 +623,7 @@
 
   // ---------- palette ----------
   const pal = $('#pal'), palq = $('#palq'), pall = $('#pall'); let hits = [], sel = 0;
-  const score = (t, q) => { const n = t.name.toLowerCase(), hay = (n + ' ' + t.kw + ' ' + t.d + ' ' + t.cat).toLowerCase(), ws = q.toLowerCase().split(/\s+/).filter(Boolean); if (!ws.length) return 1; let s = 0; for (const w of ws) { if (n.startsWith(w)) s += 5; else if (n.includes(w)) s += 3; else if (hay.includes(w)) s += 1; else return 0; } return s; };
+  const score = (t, q) => { const n = t.name.toLowerCase(), hay = (n + ' ' + (plain(t) || []).join(' ') + ' ' + t.kw + ' ' + t.d + ' ' + t.cat).toLowerCase(), ws = q.toLowerCase().split(/\s+/).filter(Boolean); if (!ws.length) return 1; let s = 0; for (const w of ws) { if (n.startsWith(w)) s += 5; else if (n.includes(w)) s += 3; else if (hay.includes(w)) s += 1; else return 0; } return s; };
   const palDraw = () => { const q = palq.value.trim(); hits = tools.map(t => [t, score(t, q)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0]); sel = Math.min(sel, Math.max(0, hits.length - 1)); pall.innerHTML = hits.length ? hits.map((t, i) => `<li class="${i === sel ? 'on' : ''}"><a href="#${t.id}">${E(t.name)}<span>${CATS.find(c => c[0] === t.cat)[1]}</span></a></li>`).join('') : '<li class="empty">No tool matches. Try a shorter word.</li>'; };
   const palOpen = () => { pal.hidden = false; palq.value = ''; sel = 0; palDraw(); palq.focus(); };
   const palClose = () => { pal.hidden = true; };
@@ -498,7 +636,7 @@
   // ---------- mobile menu, routing ----------
   $('#menu').onclick = () => $('#side').classList.toggle('open');
   $('#side').addEventListener('click', e => { if (e.target.closest('a')) $('#side').classList.remove('open'); });
-  const route = () => { const id = location.hash.slice(1), t = id && tool(id); if (t) { if (id !== view) open(t); } else if (id.startsWith('cat-')) { home(); document.getElementById(id)?.scrollIntoView(); } else home(); };
+  const route = () => { const id = location.hash.slice(1), t = id && tool(id); if (t) { if (id !== view) open(t); } else if (id === 'all' || id === 'choose') allTools(id === 'choose'); else if (id.startsWith('cat-')) { look === 'all' ? home() : allTools(); document.getElementById(id)?.scrollIntoView(); } else home(); };
   addEventListener('hashchange', route);
   // ---------- drag ring: the best tools for the dragged file, around the cursor ----------
   const cover = document.createElement('div'); cover.className = 'cover'; cover.hidden = true; document.body.append(cover);
@@ -716,8 +854,8 @@
       h = `<div class="sx"><b>Open files from the drag ring</b><span>The ring is running. Filebench was updated, so Claude needs your OK once more before it can open the files you drop on the ring.</span></div>
         <div class="go"><button class="btn pri" data-s="allow">Allow</button></div>`;
     } else {
-      if (flag.get('setup') === 'later') return;
-      h = `<div class="sx"><b>Turn on the drag ring</b><span>Start dragging any file on your desktop or in File Explorer and the tools for it appear around the cursor. Drop it on one and Filebench opens with it, ready to go. The ring runs on its own and starts with Windows, even when Filebench is closed.</span></div>
+      if (flag.get('setup') === 'later' || ((look == null || simple) && !askRing)) return;   // one question at a time, and nothing extra in simple mode
+      h = `<div class="sx"><b>Turn on the drag ring</b><span>Drag any file on your desktop, and the tools for it appear around it. It starts with Windows and works even when Filebench is closed.</span></div>
         <div class="go"><button class="btn pri" data-s="on">Turn it on</button><button class="btn" data-s="later">Not now</button></div>`;
     }
     host.innerHTML = `<section class="setup"><div class="ringart" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>${h}</section>`;
@@ -732,7 +870,7 @@
   }
   // the Drag ring button at the top
   function ringMenu() {
-    if (!ring.on()) { flag.set('setup', null); if (view) location.hash = ''; else home(); return; }
+    if (!ring.on()) { flag.set('setup', null); askRing = true; if (view) location.hash = ''; else home(); return; }
     $('#ringpop')?.remove();
     const el = document.createElement('div'); el.id = 'ringpop'; el.className = 'pal';
     el.innerHTML = `<div class="palbox diagbox" role="dialog" aria-label="Drag ring"><h2>The drag ring is on</h2><p>Start dragging any file on your desktop or in File Explorer and its tools appear around the cursor. Its icon in the taskbar’s tray can pause it or stop it starting with Windows.</p>

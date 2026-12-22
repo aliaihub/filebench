@@ -13,7 +13,8 @@ Both run the same tools from the same code.
 
 ## Using it
 
-- **Drop a file, or pick a task.** The home screen asks *What do you want to do?*: Email a video, Send on WhatsApp, Make a Reel, Shrink photos, Sign a PDF, and others. When you drop a file, the tasks that fit it light up.
+- **See only the tools you use.** The first time, Filebench asks what you'll use it for: photos and video, paperwork, bookkeeping, code, *Keep it simple* (four big buttons, larger text) or everything. That fills your main window. Change it with **Edit**, or click the ★ on any tool. The other tools are under **All tools** and in search (Ctrl K).
+- **Drop a file, or pick a task.** With every tool showing, the home screen asks *What do you want to do?*: Email a video, Send on WhatsApp, Make a Reel, Shrink photos, Sign a PDF, and others. When you drop a file, the tasks that fit it light up.
 - **Aim for a size, not a quality number.** Compress video takes a target such as *Under 25 MB (email)*, *16 MB (WhatsApp)* or *10 MB (Discord)*. Compress images takes *Under 200 KB / 500 KB / 1 MB / 2 MB each*. Filebench works out the settings. If a file is already small enough, it keeps the original.
 - **Trim and crop by dragging.** Trim video, Trim audio and Video to GIF show the clip with a timeline and two handles (with a waveform for audio). Crop video and Crop images show a box you can move and resize, locked to 9:16, 1:1, 4:5 or 16:9 if you choose a shape.
 - **Then keep going.** Each result shows how much smaller it got, a before/after slider for images, and the next tools that fit. Every step you chain can be saved as a recipe and rerun on the next file in one go. It comes with three recipes: *Make a Reel or TikTok*, *Share photos safely* and *Photos to a small PDF*.
