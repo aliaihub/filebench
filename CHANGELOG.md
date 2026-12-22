@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
 
 - **See your version, and whether there’s a newer one.** A strip along the bottom of the window always shows both, and turns red when an update is ready. **Check again** looks right away. Before, the offer was a message that was gone after six seconds.
 
