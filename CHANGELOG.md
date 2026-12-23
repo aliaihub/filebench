@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+**Receipts to Excel and Bank statements to Excel now handle hundreds of files at once.**
+
+- Photos of receipts are read about four times faster, and the window no longer freezes while they are.
+- Adding hundreds of photos without choosing a client no longer fills the computer's memory.
+- Fewer receipts need a look: amounts that Windows reads as "9 • 87" are understood, and short lines are missed less often.
+
 ## 0.3.0
 
 **Filebench is now called Sheetring.** It's the same app with a new name, made by the same people. Updating replaces the old app, so you won't have two. If you pinned it to the taskbar, pin it again.
