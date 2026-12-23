@@ -1,7 +1,7 @@
 {
   "name": "sheetring",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Sheetring as a standalone desktop app (Tauri).",
   "scripts": {
     "web": "node scripts/build-web.mjs",
