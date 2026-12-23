@@ -322,6 +322,16 @@ mod bridge;
 mod licence;
 mod mcp;
 
+/// Parts that some builds add from outside this repo (see build.rs). There are none here.
+mod extra {
+    include!(concat!(env!("OUT_DIR"), "/extra.rs"));
+}
+
+#[tauri::command]
+async fn extra_call(name: String, args: serde_json::Value) -> Result<serde_json::Value, String> {
+    extra::call(&name, args).await
+}
+
 /// Where Claude desktop keeps its settings: the usual place, and the one the Microsoft Store copy uses.
 fn claude_configs() -> Vec<PathBuf> {
     let mut found = Vec::new();
@@ -523,6 +533,7 @@ fn main() {
             licence::licence_status,
             licence::licence_activate,
             licence::licence_remove,
+            extra_call,
         ])
         .build(tauri::generate_context!())
         .expect("Sheetring couldn't start")

@@ -78,6 +78,8 @@
       activate: key => call('licence_activate', { key }),
       remove: () => call('licence_remove'),
     },
+    // parts that some builds add (src-tauri/build.rs)
+    extra: (name, args = {}) => call('extra_call', { name, args }),
   };
   window.claude = { use: async cap => cap === 'desktop' ? desktop : null };
   window.FBDesktop = desktop;   // read when the tools load, so tools that need the app only appear here
