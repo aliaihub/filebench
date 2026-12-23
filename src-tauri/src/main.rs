@@ -73,6 +73,8 @@ pub(crate) fn quiet(cmd: &mut Command) -> &mut Command {
 
 // ---------- files ----------
 
+mod files;
+
 #[tauri::command]
 fn home_dir() -> String {
     plain(home())
@@ -135,6 +137,15 @@ struct Entry {
     modified: u64,
 }
 
+impl Entry {
+    fn new(item: &fs::DirEntry, meta: &fs::Metadata) -> Self {
+        let modified = meta.modified().ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64).unwrap_or(0);
+        Entry { path: plain(item.path()), name: item.file_name().to_string_lossy().into_owned(), size: meta.len(), modified }
+    }
+}
+
 /// The files in a folder and the folders inside it, a few levels deep, so tools can find documents
 /// without a file picker. Hidden folders, program folders and very large trees are skipped.
 #[tauri::command]
@@ -164,10 +175,7 @@ fn fs_list(path: String, depth: Option<u32>, exts: Option<Vec<String>>) -> Resul
             if !exts.is_empty() && !exts.iter().any(|e| e == ext) {
                 continue;
             }
-            let modified = meta.modified().ok()
-                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                .map(|d| d.as_millis() as u64).unwrap_or(0);
-            out.push(Entry { path: plain(item.path()), name, size: meta.len(), modified });
+            out.push(Entry::new(&item, &meta));
             if out.len() >= MAX {
                 return Ok(out);
             }
@@ -487,6 +495,11 @@ fn main() {
             fs_mkdir,
             fs_rm,
             fs_realpath,
+            files::fs_tree,
+            files::fs_read_part,
+            files::fs_append,
+            files::fs_move,
+            files::pick_folder,
             show_in_folder,
             open_saved,
             picture_open,

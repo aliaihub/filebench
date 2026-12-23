@@ -27,6 +27,12 @@
     realpath: path => call('fs_realpath', { path }),
     // files in a folder, a few levels down: [{ path, name, size, modified }]
     list: (path, { depth = 2, exts = [] } = {}) => call('fs_list', { path, depth, exts }),
+    // for big jobs: every file in a folder, however deep; a file piece by piece; renaming without replacing anything
+    tree: path => call('fs_tree', { path }),
+    readPart: async (path, at, len) => new Uint8Array(await call('fs_read_part', { path, at, len })),
+    append: (path, data, last) => call('fs_append', data, { headers: { 'x-path': encodeURIComponent(path), ...(last && { 'x-last': '1' }) } }),
+    move: (from, to) => call('fs_move', { from, to }),
+    pickFolder: title => call('pick_folder', { title }),   // null when it's cancelled
   };
   const ua = navigator.userAgent;
   const desktop = {
