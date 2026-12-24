@@ -2,7 +2,8 @@
 {
   const F = FB, E = F.esc, $ = (s, r = document) => r.querySelector(s);
   const pro = t => t.pro ? ' <em class="pro">Pro</em>' : '';   // Sheetring Pro tools carry a label
-  const CATS = [['video', 'Video', 'Compress, convert, cut and caption'], ['audio', 'Audio', 'Convert, trim, clean and level'], ['image', 'Images', 'Shrink, resize, redact and polish'], ['pdf', 'PDF', 'Merge, sign, protect and organize'], ['text', 'Text', 'Count, compare and tidy'], ['dev', 'Developer', 'Format, decode, hash and generate'], ['files', 'Files', 'Zip, rename and de-duplicate']];
+  const CATS = [['books', 'Bookkeeping', 'For your own business or your clients'], ['video', 'Video', 'Compress, convert, cut and caption'], ['audio', 'Audio', 'Convert, trim, clean and level'], ['image', 'Images', 'Shrink, resize, redact and polish'], ['pdf', 'PDF', 'Merge, sign, protect and organize'], ['text', 'Text', 'Count, compare and tidy'], ['dev', 'Developer', 'Format, decode, hash and generate'], ['files', 'Files', 'Zip, rename and de-duplicate']];
+  const inCat = c => tools.filter(t => t.cat === c).sort((a, b) => (a.place || 99) - (b.place || 99));
   const tools = F.tools, byId = Object.fromEntries(tools.map(t => [t.id, t]));
   const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('fb.' + k)) ?? d; return Array.isArray(d) && !Array.isArray(v) ? d : v; } catch { return d; } }, set(k, v) { try { localStorage.setItem('fb.' + k, JSON.stringify(v)); } catch { } } };
   let carry = [], view = null, dropTo = null, pending = null;
@@ -31,6 +32,7 @@
   const ICON = { video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>', audio: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>', pdf: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 14h8M8 17h5"/>',
     text: '<path d="M4 6h16M4 12h16M4 18h10"/>', dev: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14"/>', files: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    books: '<path d="M12 6c-2-1.5-4.5-2-8-2v14c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4c-3.5 0-6 .5-8 2zM12 6v14"/>',
     recipe: '<circle cx="5" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 12h10M13 8l4 4-4 4"/>' };
   const ico = c => `<i class="ico c-${c}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[c] || ICON.files}</svg></i>`;
 
@@ -124,7 +126,7 @@
   // they picked) or 'all' (every tool). The picked tools are the starred ones, in order. 'simple' is bigger text and buttons.
   // A tool can put itself in a starter set with sets: ['paper'], and say how far up with place: 1.
   const SETS = [
-    { k: 'books', l: 'Bookkeeping', s: 'For your own business or your clients', c: 'files', n: 12, ids: ['merge-pdf', 'split-pdf', 'read-text', 'sort-documents', 'batch-rename', 'find-duplicates', 'make-zip'] },
+    { k: 'books', l: 'Bookkeeping', s: 'For your own business or your clients', c: 'books', n: 12, ids: ['merge-pdf', 'split-pdf', 'read-text', 'sort-documents', 'batch-rename', 'find-duplicates', 'make-zip'] },
     { k: 'photos', l: 'Photos and video', s: 'Shrink, crop, trim and share', c: 'image', ids: ['compress-images', 'resize-images', 'crop-images', 'remove-metadata', 'compress-video', 'trim-video', 'r-reel', 'video-to-gif'] },
     { k: 'paper', l: 'Paperwork', s: 'PDFs, forms, letters and scans', c: 'pdf', ids: ['sign-pdf', 'fill-pdf-form', 'merge-pdf', 'compress-pdf', 'images-to-pdf', 'read-text', 'explain-letter'] },
     { k: 'dev', l: 'Websites and code', s: 'Format, convert, encode and check', c: 'dev', ids: ['json-formatter', 'csv-json', 'base64', 'jwt-decoder', 'regex-tester', 'timestamp', 'uuid', 'hash-text'] },
@@ -202,7 +204,7 @@
   const catGrid = ([c, name, blurb], ts, stars) => `<section class="cat" id="cat-${c}"><h2>${ico(c)}${name}<small>${ts.length} tools · ${blurb}</small></h2><div class="grid">${ts.map(t => { const a = `<a href="#${t.id}"><b>${E(t.name)}${pro(t)}</b><span>${E(t.d)}</span></a>`; return stars ? `<div class="pinned" data-t="${t.id}">${a}<button class="pin" data-pin="${t.id}">★</button></div>` : a; }).join('')}</div></section>`;
   function allTools(edit) {
     view = edit ? '#choose' : '#all'; document.title = (edit ? 'Choose your tools' : 'All tools') + ' · Sheetring'; homeFiles = []; dropTo = null;
-    const cats = [['recipe', 'Recipes', 'Several tools in a row, in one go'], ...CATS], of = c => c === 'recipe' ? recipes().map(x => tool(x.id)).filter(Boolean) : tools.filter(t => t.cat === c);
+    const cats = [['recipe', 'Recipes', 'Several tools in a row, in one go'], ...CATS.filter(c => tools.some(t => t.cat === c[0]))], of = c => c === 'recipe' ? recipes().map(x => tool(x.id)).filter(Boolean) : inCat(c);
     $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${edit ? 'Choose your tools' : 'All tools'}</div><div class="thead"><h1>${edit ? 'Choose your tools' : 'All tools'}</h1><a href="${edit ? '#' : '#choose'}" class="btn ${edit ? 'pri' : ''}">${edit ? 'Done' : 'Choose your tools'}</a></div>
       ${edit ? `<section class="box now"><div class="thead"><h3>On your main window</h3><span><button class="link" data-x="again">Start over</button> <button class="link" data-x="clear">Remove all</button></span></div><ol id="now"></ol>
         <h3>Add a ready-made set</h3><div class="chips">${SETS.filter(s => s.k !== 'simple').map(s => `<button data-add="${s.k}">${E(s.l)}</button>`).join('')}</div>
@@ -292,7 +294,7 @@
     const old = rec.slice(0, 4); if (fav.length) h += '<h3>Favourites</h3>' + fav.map(link).join('');
     if (old.length) h += '<h3>Recent</h3>' + old.map(link).join('');
     h += '<h3>Recipes</h3>' + recipes().map(link).join('');
-    h += `<h3>All tools</h3><a href="#all" class="${view === '#all' ? 'on' : ''}">See all</a>` + CATS.map(([c, name]) => { const ts = tools.filter(t => t.cat === c); const open = ts.some(t => t.id === view); return `<details ${open ? 'open' : ''}><summary>${name}<small>${ts.length}</small></summary>${ts.map(link).join('')}</details>`; }).join('');
+    h += `<h3>All tools</h3><a href="#all" class="${view === '#all' ? 'on' : ''}">See all</a>` + CATS.filter(c => tools.some(t => t.cat === c[0])).map(([c, name]) => { const ts = inCat(c); const open = ts.some(t => t.id === view); return `<details ${open ? 'open' : ''}><summary>${name}<small>${ts.length}</small></summary>${ts.map(link).join('')}</details>`; }).join('');
     $('#side').innerHTML = h;
   }
 
@@ -312,7 +314,7 @@
       <div id="sugg"></div>
       ${cont.length ? `<section class="cont"><h2>Pick up where you left off</h2><div class="chips">${cont.map(t => `<a href="#${t.id}">${fav.some(x => x.id === t.id) ? '★ ' : ''}${E(t.name)}</a>`).join('')}</div></section>` : ''}
       <section class="recs"><h2>${ico('recipe')}Recipes<small>Several tools in a row, in one go. Save your own from any result.</small></h2><div class="rgrid">${recipes().map(r => `<a href="#${r.id}" class="rc"><b>${E(r.name)}</b><span>${r.steps.map(s => E(byId[s.id].name)).join(' → ')}</span></a>`).join('')}</div></section>
-      ${CATS.map(c => catGrid(c, tools.filter(t => t.cat === c[0]))).join('')}
+      ${CATS.filter(c => tools.some(t => t.cat === c[0])).map(c => catGrid(c, inCat(c[0]))).join('')}
       ${footer()}`;
     wireHome(); takePending();
     setupCard();

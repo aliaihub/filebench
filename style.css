@@ -207,7 +207,7 @@ body.ghost #shelf{display:none}
 /* ---------- category colour and icon ---------- */
 .ico{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;color:#fff;background:var(--cc,#3d4852)}
 .ico svg{width:20px;height:20px}
-.c-video{--cc:#e8251a}.c-audio{--cc:#7a4dd8}.c-image{--cc:#0f8a5f}.c-pdf{--cc:#c2410c}.c-text{--cc:#1c6dd0}.c-dev{--cc:#3d4852}.c-files{--cc:#a16207}.c-recipe{--cc:light-dark(#0b0c0d,#4a535b)}
+.c-video{--cc:#e8251a}.c-audio{--cc:#7a4dd8}.c-image{--cc:#0f8a5f}.c-pdf{--cc:#c2410c}.c-text{--cc:#1c6dd0}.c-dev{--cc:#3d4852}.c-files{--cc:#a16207}.c-books{--cc:#0e7490}.c-recipe{--cc:light-dark(#0b0c0d,#4a535b)}
 .cat h2 .ico,.recs h2 .ico{width:30px;height:30px;align-self:center}
 .th .ico{width:44px;height:44px;border-radius:11px;margin-top:-2px}.th .ico svg{width:24px;height:24px}
 .th .btn{flex:none}
