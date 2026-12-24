@@ -218,14 +218,15 @@
     marks(); side(); window.scrollTo(0, 0);
   }
 
-  // ---------- saved files: what's in Downloads\Sheetring now, newest first. Nothing else is kept about them ----------
+  // ---------- saved files: what's in the folders results go to, newest first. Nothing else is kept about them ----------
   const canList = () => !!window.FBDesktop?.fs?.list;
   async function savedFiles() {
     view = '#saved'; document.title = 'Saved files · Sheetring'; homeFiles = []; dropTo = null; side(); window.scrollTo(0, 0);
     const D = window.FBDesktop, M = $('#main');
-    M.innerHTML = '<div class="crumb"><a href="#">Home</a> / Saved files</div><div class="thead"><h1>Saved files</h1></div><p class="lead">Everything you save goes to the Sheetring folder inside Downloads. The newest files are first.</p><div id="saved"></div>';
-    const list = [];   // Downloads\Filebench holds what was saved before the app was renamed
-    for (const root of ['~/Downloads/Sheetring', '~/Downloads/Filebench']) try { const [l, base] = await Promise.all([D.fs.list(root, { depth: 4 }), D.fs.realpath(root)]); list.push(...l.map(f => ({ ...f, base }))); } catch { /* nothing saved there */ }
+    M.innerHTML = '<div class="crumb"><a href="#">Home</a> / Saved files</div><div class="thead"><h1>Saved files</h1></div><p class="lead">What you saved, the newest first.</p><section id="splaces"></section><div id="saved"></div>';
+    const list = [], seen = new Set(); places();
+    const roots = (await Promise.all(F.saving.kinds.map(async k => k.roots(await F.saving.all(k.id)).catch(() => [])))).flat();
+    await Promise.all(roots.map(async ({ dir, name }) => { try { const [l, base] = await Promise.all([D.fs.list(dir, { depth: 4 }), D.fs.realpath(dir)]); for (const f of l) { const p = base + f.path.slice(base.length), low = p.toLowerCase(); if (!seen.has(low)) { seen.add(low); list.push({ ...f, base, of: name }); } } } catch { /* nothing saved there */ } }));
     const box = $('#saved'); if (view !== '#saved' || !box) return;
     list.sort((a, b) => b.modified - a.modified);
     const day = ms => { const d = new Date(ms), now = new Date(), n = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 864e5); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }); };
@@ -235,7 +236,7 @@
       box.querySelector('[data-x=more]')?.remove();
       for (const f of part) {
         const d = day(f.modified); if (d !== last) { last = d; box.insertAdjacentHTML('beforeend', `<h2>${E(d)}</h2><ul class="slist"></ul>`); ul = box.lastElementChild; }
-        const base = f.base, path = base + f.path.slice(base.length), sub = path.slice(base.length + 1, -f.name.length - 1), li = document.createElement('li');
+        const base = f.base, path = base + f.path.slice(base.length), sub = [f.of, path.slice(base.length + 1, -f.name.length - 1)].filter(Boolean).join('\\'), li = document.createElement('li');
         li.innerHTML = `<button class="sname" type="button" data-x="open">${E(f.name)}</button><span class="hint">${sub ? E(sub) + ' · ' : ''}${F.size(f.size)} · ${E(new Date(f.modified).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}</span><button class="btn" type="button" data-x="show" aria-label="Show ${E(f.name)} in its folder">Show in folder</button>`;
         li.dataset.p = path; ul.append(li);
       }
@@ -243,6 +244,17 @@
     };
     if (list.length) more(); else box.innerHTML = '<p class="hint">Nothing saved yet. When you save something, it shows up here.</p>';
     box.onclick = e => { const b = e.target.closest('button'), p = b?.closest('li')?.dataset.p; if (!b) return; if (b.dataset.x === 'more') more(); else if (b.dataset.x === 'open') F.openSaved(p); else D.shell.showItemInFolder(p).catch(() => { }); };
+  }
+
+  // where each kind of result goes, with a way to choose another folder
+  async function places() {
+    const D = window.FBDesktop, box = $('#splaces'), now = await Promise.all(F.saving.kinds.map(k => F.saving.chosen(k.id))); if (!box?.isConnected) return;
+    box.innerHTML = F.saving.kinds.map((k, i) => `<div class="splace" data-k="${i}"><div><b>${E(k.name)}</b><span class="hint">${E(now[i] ? k.shown(now[i]) : k.normal)}</span></div>${D.fs.pickFolder ? `<button class="btn" type="button" data-x="pick" aria-label="Change the folder for ${E(k.name.toLowerCase())}">Change folder</button>` : ''}${now[i] ? '<button class="btn" type="button" data-x="normal">Use the usual folder</button>' : ''}</div>`).join('');
+    box.onclick = async e => {
+      const x = e.target.dataset.x, k = F.saving.kinds[e.target.closest('[data-k]')?.dataset.k]; if (!x || !k) return;
+      try { let p = null; if (x === 'pick') { p = await D.fs.pickFolder(`Where should ${k.name.toLowerCase()} go?`); if (!p) return; p = k.pick(p); } await F.saving.choose(k.id, p); await places(); F.toast('New files go there from now on. Files you already saved stay where they are.'); }
+      catch (err) { F.toast('The folder wasn’t changed: ' + err.message.replace(/^[A-Z]+: /, '')); }
+    };
   }
 
   // ---------- sidebar ----------

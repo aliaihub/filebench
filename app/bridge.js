@@ -116,7 +116,7 @@
     const inputs = [];
     for (const p of files) inputs.push(await readInput(p));
 
-    const dir = save_to ? String(save_to).replace(/[\\/]+$/, '') : '~\\Downloads\\Sheetring';
+    const dir = save_to ? String(save_to).replace(/[\\/]+$/, '') : (await F.saving.main()).replace(/\//g, '\\');
     const saved = [], texts = [], notes = [], errors = [];
     const jobs = t.all ? [inputs] : inputs.map(f => [f]);
     for (const job of jobs) {

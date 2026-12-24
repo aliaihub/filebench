@@ -49,7 +49,7 @@ fn tools() -> Value {
         {
             "name": "run_tool",
             "title": "Run a Sheetring tool",
-            "description": format!("Run a Sheetring tool on files (full paths) or on text, on this computer. File results are saved to save_to (default Downloads\\Sheetring; existing files are never overwritten) and their paths are returned, with any text the tool produced. Options you leave out keep their defaults; call list_tools to see them.{catalogue}"),
+            "description": format!("Run a Sheetring tool on files (full paths) or on text, on this computer. File results are saved to save_to (default: the folder chosen in Sheetring, normally Downloads\\Sheetring; existing files are never overwritten) and their paths are returned, with any text the tool produced. Options you leave out keep their defaults; call list_tools to see them.{catalogue}"),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -58,7 +58,7 @@ fn tools() -> Value {
                     "text": { "type": "string", "description": "The input, for text and developer tools." },
                     "text2": { "type": "string", "description": "A second input, for tools that compare two texts." },
                     "options": { "type": "object", "description": "Option values by key, from list_tools.", "additionalProperties": true },
-                    "save_to": { "type": "string", "description": "Folder to save results in. Default: Downloads\\Sheetring." }
+                    "save_to": { "type": "string", "description": "Folder to save results in. Default: the folder chosen in Sheetring, normally Downloads\\Sheetring." }
                 },
                 "required": ["tool"]
             },

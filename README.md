@@ -19,7 +19,7 @@ Both run the same tools from the same code.
 - **Trim and crop by dragging.** Trim video, Trim audio and Video to GIF show the clip with a timeline and two handles (with a waveform for audio). Crop video and Crop images show a box you can move and resize, locked to 9:16, 1:1, 4:5 or 16:9 if you choose a shape.
 - **Sign in four steps.** Sign PDF shows one step at a time and finds the place to sign for you. Draw your signature, type it, or take a photo of it, then drag it until it looks right. It's kept for next time only if you ask.
 - **Then keep going.** Each result shows how much smaller it got, a before/after slider for images, and the next tools that fit. Every step you chain can be saved as a recipe and rerun on the next file in one go. It comes with three recipes: *Make a Reel or TikTok*, *Share photos safely* and *Photos to a small PDF*.
-- **Saving.** In the app, results go straight to `Downloads\Sheetring` with a *Show in folder* button. In a browser they download as usual.
+- **Saving.** In the app, results go straight to `Downloads\Sheetring`, or a folder you choose under *Saved files*, with a *Show in folder* button. In a browser they download as usual.
 
 ### Only in the Windows app
 

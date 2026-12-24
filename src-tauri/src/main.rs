@@ -201,14 +201,32 @@ fn show_in_folder(path: String) -> Result<(), String> {
     r.map(|_| ()).map_err(err)
 }
 
-/// Open a saved result in the program the person uses for it. Only files the app saved (Downloads\\Sheetring, or
-/// Downloads\\Filebench from before it was renamed), and only
+/// The folders people chose for their results, now or earlier (see `saving` in core.js).
+fn chosen_folders(text: &str) -> Vec<PathBuf> {
+    fn walk(v: &serde_json::Value, out: &mut Vec<PathBuf>) {
+        match v {
+            serde_json::Value::String(s) if Path::new(s).is_absolute() => out.push(PathBuf::from(s)),
+            serde_json::Value::Array(l) => l.iter().for_each(|v| walk(v, out)),
+            serde_json::Value::Object(o) => o.values().for_each(|v| walk(v, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    if let Ok(v) = serde_json::from_str(text) {
+        walk(&v, &mut out);
+    }
+    out
+}
+
+/// Open a saved result in the program the person uses for it. Only files in the folders the app saves to (Downloads\\Sheetring,
+/// Downloads\\Filebench from before it was renamed, the client folders, and the ones people chose), and only
 /// documents, pictures, sound and video: never something that would run.
 #[tauri::command]
 fn open_saved(path: String) -> Result<(), String> {
     let p = plain(fs::canonicalize(expand(&path)).map_err(err)?);
-    let ours = ["Sheetring", "Filebench"].iter().filter_map(|n| fs::canonicalize(home().join("Downloads").join(n)).ok());
-    if !ours.map(plain).any(|root| can_open(&p, &root)) {
+    let mut ours = vec![home().join("Downloads/Sheetring"), home().join("Downloads/Filebench"), home().join("Sheetring Clients"), home().join("Filebench Clients")];
+    ours.extend(chosen_folders(&fs::read_to_string(ring_home().join("saving.json")).unwrap_or_default()));
+    if !ours.iter().filter_map(|p| fs::canonicalize(p).ok()).map(plain).any(|root| can_open(&p, &root)) {
         return Err("EPERM: this kind of file can only be shown in its folder".into());
     }
     #[cfg(windows)]
@@ -547,7 +565,15 @@ fn main() {
 
 #[cfg(test)]
 mod open_tests {
-    use super::can_open;
+    use super::{can_open, chosen_folders};
+
+    #[test]
+    fn reads_the_chosen_folders() {
+        let dir = std::env::temp_dir();
+        let text = serde_json::json!({ "main": dir, "before": { "main": [dir.join("x")], "other": ["relative", 3] } }).to_string();
+        assert_eq!(chosen_folders(&text), vec![dir.join("x"), dir.clone()]);
+        assert!(chosen_folders("damaged").is_empty());
+    }
 
     #[test]
     fn opens_only_saved_documents() {
