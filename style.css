@@ -379,6 +379,13 @@ button.link{background:none;border:0;padding:8px 0;color:var(--redink);font-size
 .morerow{margin-top:28px}
 .ask{max-width:860px;padding:4vh 0 0}.ask h1{font-size:clamp(30px,4.4vw,46px);margin-bottom:12px}
 .ask .task{min-height:84px;padding:14px 16px}.ask .task b{font-size:18px}.ask .task span{font-size:15px}
+.asking .shell{grid-template-columns:minmax(0,1fr)}.asking .side,.asking .icon{display:none}.asking .ask{margin:0 auto}
+.side hr{border:0;border-top:1px solid var(--line);margin:14px 10px}
+.tick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+.tick label{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer}.tick label:hover{background:var(--panel)}
+.tick input{width:20px;height:20px;flex:none;accent-color:var(--ink)}.tick b{display:block;line-height:1.25}.tick small{color:var(--mut);font-size:14px}.tick label:has(input:not(:checked)) span,.tick label:has(input:not(:checked)) .ico{opacity:.55}
+.also{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:22px 0}.also[hidden]{display:none}.ask .go{display:flex;gap:10px;margin:22px 0 0}.ask .go .pri{min-width:140px}.ask h1:focus{outline:none}
+@media(max-width:700px){.tick{grid-template-columns:minmax(0,1fr)}}
 .now{margin-bottom:28px}.now ol{list-style:none;margin:0 0 20px;padding:0;max-width:560px}
 .now li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.now li b{flex:1;font-weight:600}
 .now li button{width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:none}.now li button:disabled{opacity:.3;cursor:default}

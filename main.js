@@ -122,15 +122,15 @@
   // ---------- my tools: what the main window shows ----------
   // Kept in this window's storage: 'home' is null until someone answers the first question, then 'mine' (only the tools
   // they picked) or 'all' (every tool). The picked tools are the starred ones, in order. 'simple' is bigger text and buttons.
-  // A tool can put itself in a starter set with sets: ['paper'].
+  // A tool can put itself in a starter set with sets: ['paper'], and say how far up with place: 1.
   const SETS = [
+    { k: 'books', l: 'Bookkeeping', s: 'For your own business or your clients', c: 'files', n: 12, ids: ['merge-pdf', 'split-pdf', 'read-text', 'sort-documents', 'batch-rename', 'find-duplicates', 'make-zip'] },
     { k: 'photos', l: 'Photos and video', s: 'Shrink, crop, trim and share', c: 'image', ids: ['compress-images', 'resize-images', 'crop-images', 'remove-metadata', 'compress-video', 'trim-video', 'r-reel', 'video-to-gif'] },
     { k: 'paper', l: 'Paperwork', s: 'PDFs, forms, letters and scans', c: 'pdf', ids: ['sign-pdf', 'fill-pdf-form', 'merge-pdf', 'compress-pdf', 'images-to-pdf', 'read-text', 'explain-letter'] },
-    { k: 'books', l: 'Bookkeeping and office', s: 'Combine, split, sort and rename documents', c: 'files', ids: ['merge-pdf', 'split-pdf', 'read-text', 'sort-documents', 'batch-rename', 'find-duplicates', 'make-zip'] },
     { k: 'dev', l: 'Websites and code', s: 'Format, convert, encode and check', c: 'dev', ids: ['json-formatter', 'csv-json', 'base64', 'jwt-decoder', 'regex-tester', 'timestamp', 'uuid', 'hash-text'] },
     { k: 'simple', l: 'Keep it simple', s: 'Four tools, big buttons and large text', c: 'text', n: 4, ids: ['sign-pdf', 'compress-images', 'read-text', 'read-aloud', 'explain-letter', 'merge-pdf', 'images-to-pdf'] },
   ];
-  const setTools = s => [...new Set([...tools.filter(t => t.sets?.includes(s.k)).map(t => t.id), ...s.ids])].filter(id => tool(id)).slice(0, s.n || 8);
+  const setTools = s => [...new Set([...tools.filter(t => t.sets?.includes(s.k)).sort((a, b) => (a.place ?? 99) - (b.place ?? 99)).map(t => t.id), ...s.ids])].filter(id => tool(id)).slice(0, s.n || 8);
   let look = store.get('home', null), simple = store.get('simple', false) === true, askRing = false;
   const setLook = v => { look = v; store.set('home', v); };
   const setSimple = v => { simple = v; store.set('simple', v); document.body.classList.toggle('simple', v); };
@@ -142,19 +142,40 @@
   // the first question
   function askHome(again) {
     const pick = [...SETS, { k: 'all', l: 'Show me everything', s: `All ${tools.length} tools on one page`, c: 'recipe' }];
-    $('#main').innerHTML = `${webBar()}<div id="setup"></div><section class="ask"><h1>What will you use Sheetring for?</h1><p class="lead">${again ? 'This replaces the tools on your main window.' : 'Pick the closest one. You can add more tools later, and every other tool stays one click away.'}${again ? ' <a href="#">Cancel</a>' : ''}</p>
+    $('#main').innerHTML = `${webBar()}<div id="setup"></div><section class="ask"><h1>What will you use Sheetring for?</h1><p class="lead">${again ? 'Your new choice replaces the tools you have now.' : 'Pick the closest one. Next, you choose which tools to keep.'}${again ? ' <a href="#">Cancel</a>' : ''}</p>
       <div class="tgrid">${pick.map(s => `<button class="task" data-set="${s.k}">${ico(s.c)}<b>${E(s.l)}</b><span>${E(s.s)}</span></button>`).join('')}</div></section><div id="sugg"></div>`;
     $('.ask .tgrid').onclick = e => {
       const k = e.target.closest('[data-set]')?.dataset.set; if (!k) return;
-      const s = SETS.find(x => x.k === k), own = store.get('recipes', []).map(x => x?.id).filter(Boolean);
-      const was = [favs(), look, simple];
-      if (s) setFavs([...(again ? [] : was[0]), ...setTools(s), ...own]);   // the first time, tools starred before stay; people's own recipes always do
-      setLook(s ? 'mine' : 'all'); setSimple(k === 'simple');
-      if (location.hash) location.hash = ''; else home();
-      window.scrollTo(0, 0);
-      if (again) F.toast('Main window changed.', { label: 'Undo', fn: () => { setFavs(was[0]); setLook(was[1]); setSimple(was[2]); if (!view) home(); else side(); } });
+      const s = SETS.find(x => x.k === k); if (!s) return begin(null, null, again); if (k === 'simple') return begin(s, setTools(s), again); tickTools(s, again);
     };
     dropTo = showSuggest;
+  }
+  // then the tools of that set, all ticked: people take out what they don't need. Nothing is kept until they press Start
+  function tickTools(first, again) {
+    const sets = [first], list = setTools(first), off = new Set(), box = $('.ask');
+    const draw = () => {
+      box.innerHTML = `<h1>Your tools</h1><p class="lead">These will be in the window. Untick what you don’t need. You can change this at any time.</p>
+        <div class="tick">${list.map(id => { const t = tool(id); return `<label><input type="checkbox" value="${id}"${off.has(id) ? '' : ' checked'}>${ico(t.cat)}<span><b>${E(t.name)}${pro(t)}</b><small>${E(shortOf(t))}</small></span></label>`; }).join('')}</div>
+        <div class="also"><span>Add tools for</span>${SETS.filter(s => s.k !== 'simple' && !sets.includes(s)).map(s => `<button class="btn" type="button" data-more="${s.k}">${E(s.l)}</button>`).join('')}</div>
+        <div class="go"><button class="btn pri" type="button" data-x="start">Start</button><button class="btn" type="button" data-x="back">Back</button></div>`;
+      const n = list.length - off.size, go = box.querySelector('[data-x=start]'); go.textContent = again ? 'Use these tools' : 'Start'; go.disabled = !n; box.querySelector('.also').hidden = !box.querySelector('[data-more]');
+    };
+    box.onchange = e => { const id = e.target.value; e.target.checked ? off.delete(id) : off.add(id); box.querySelector('[data-x=start]').disabled = off.size === list.length; };
+    box.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return; const s = SETS.find(x => x.k === b.dataset.more);
+      if (s) { sets.push(s); const had = list.length; for (const id of setTools(s)) if (!list.includes(id)) list.push(id); draw(); box.querySelectorAll('.tick input')[had]?.focus(); }
+      else if (b.dataset.x === 'back') { askHome(again); window.scrollTo(0, 0); } else if (b.dataset.x === 'start') begin(first, list.filter(id => !off.has(id)), again);
+    };
+    draw(); box.querySelector('h1').tabIndex = -1; box.querySelector('h1').focus({ preventScroll: true }); window.scrollTo(0, 0);
+  }
+  // keep the answer. ids: null for every tool
+  function begin(s, ids, again) {
+    const own = store.get('recipes', []).map(x => x?.id).filter(Boolean), was = [favs(), look, simple];
+    if (ids) setFavs([...(again ? [] : was[0]), ...ids, ...own]);   // the first time, tools starred before stay; people's own recipes always do
+    setLook(ids ? 'mine' : 'all'); setSimple(s?.k === 'simple');
+    if (location.hash) location.hash = ''; else home();
+    window.scrollTo(0, 0);
+    if (again) F.toast('Your tools changed.', { label: 'Undo', fn: () => { setFavs(was[0]); setLook(was[1]); setSimple(was[2]); if (!view) home(); else side(); } });
   }
 
   const tile = t => `<button class="task" data-tool="${t.id}">${ico(t.cat)}<b>${E(nameOf(t))}${pro(t)}</b><span>${E(shortOf(t))}</span></button>`;
@@ -163,7 +184,7 @@
   const dropBox = () => `<div class="drop" id="hdrop"><div class="glyph" aria-hidden="true"></div><strong>Drop a file here</strong><span>and see what you can do with it</span><span class="btn">Choose a file</span><input type="file" multiple aria-label="Choose files"></div>`;
   function myHome() {
     const list = mine(), rec = store.get('rec', []).map(tool).filter(t => t && !isFav(t.id)).slice(0, 6);
-    const box = `<div class="tasks"><div class="thead"><h2>${simple ? 'What would you like to do?' : 'My tools'}</h2><a href="#choose" class="btn">${simple ? 'Change' : 'Edit'}</a></div>${list.length ? `<div class="tgrid">${list.map(tile).join('')}</div>` : `<p class="hint">No tools here yet. Choose ${simple ? 'Change' : 'Edit'} to add some.</p>`}</div>`;
+    const box = `<div class="tasks"><div class="thead"><h2>${simple ? 'What would you like to do?' : 'My tools'}</h2><a href="#choose" class="btn">Add or remove</a></div>${list.length ? `<div class="tgrid">${list.map(tile).join('')}</div>` : `<p class="hint">No tools here yet. Choose Add or remove to pick some.</p>`}</div>`;
     $('#main').innerHTML = `${webBar()}<div id="sugg"></div><section class="hero mine">${simple ? box + dropBox() : dropBox() + box}</section><div id="setup"></div>
       ${rec.length && !simple ? `<section class="cont"><h2>Recently used</h2><div class="chips">${rec.map(t => `<a href="#${t.id}">${E(t.name)}</a>`).join('')}</div></section>` : ''}
       <div class="morerow">${allLink()}</div>${footer()}`;
@@ -202,7 +223,7 @@
       if (b.dataset.pin) { const on = pin(b.dataset.pin); changed(); if (!edit) F.toast(on ? 'Added to your main window.' : 'Removed from your main window.'); return; }
       if (b.dataset.add) { const s = SETS.find(x => x.k === b.dataset.add); setFavs([...was, ...setTools(s)]); changed(); return undoable(`${s.l} added.`, was); }
       const x = b.dataset.x; if (!x) return;
-      if (x === 'again') { askHome(true); return window.scrollTo(0, 0); }
+      if (x === 'again') { location.hash = 'pick'; return; }
       if (x === 'clear') { if (!was.length) return; setFavs([]); changed(); return undoable('Your main window is empty.', was); }
       const id = b.closest('li').dataset.id, list = mine().map(t => t.id), i = list.indexOf(id);
       if (x === 'off') { list.splice(i, 1); setFavs(list); changed(); $('#now button:not(:disabled)')?.focus(); return undoable('Removed.', was); }
@@ -261,12 +282,16 @@
   function side() {
     const fav = store.get('fav', []).map(tool).filter(Boolean), rec = store.get('rec', []).map(tool).filter(Boolean);
     const link = t => `<a href="#${t.id}" class="${view === t.id ? 'on' : ''}">${E(t.name)}${pro(t)}</a>`;
+    document.body.classList.toggle('asking', look == null && !view);   // nothing beside the first question
+    const at = (v, text) => `<a href="${v}" class="${view === v || '#' + view === v ? 'on' : ''}">${text}</a>`;
+    if (look !== 'all') {   // only the tools they chose. Everything else is behind one link
+      $('#side').innerHTML = `${canList() ? at('#saved', 'Saved files') : ''}${fav.length ? `<h3>My tools</h3>${fav.map(t => at('#' + t.id, E(t.name))).join('')}` : ''}<hr>${at(look ? '#choose' : '#pick', look ? 'Add or remove tools' : 'Choose your tools')}${at('#all', 'All tools')}`; return;
+    }
     let h = canList() ? `<a href="#saved" class="${view === '#saved' ? 'on' : ''}">Saved files</a>` : '';
-    const own = look === 'mine', old = rec.filter(t => !own || !fav.includes(t)).slice(0, 4);   // with their own tools, people find recipes under All tools
-    const twice = own && !view;   // the main window already shows these
-    if (fav.length && !twice) h += `<h3>${own ? 'My tools' : 'Favourites'}</h3>` + fav.map(link).join('');
-    if (old.length && !twice) h += '<h3>Recent</h3>' + old.map(link).join('');
-    if (!own) h += '<h3>Recipes</h3>' + recipes().map(link).join('');
+    h += at('#pick', 'Show fewer tools');
+    const old = rec.slice(0, 4); if (fav.length) h += '<h3>Favourites</h3>' + fav.map(link).join('');
+    if (old.length) h += '<h3>Recent</h3>' + old.map(link).join('');
+    h += '<h3>Recipes</h3>' + recipes().map(link).join('');
     h += `<h3>All tools</h3><a href="#all" class="${view === '#all' ? 'on' : ''}">See all</a>` + CATS.map(([c, name]) => { const ts = tools.filter(t => t.cat === c); const open = ts.some(t => t.id === view); return `<details ${open ? 'open' : ''}><summary>${name}<small>${ts.length}</small></summary>${ts.map(link).join('')}</details>`; }).join('');
     $('#side').innerHTML = h;
   }
@@ -675,7 +700,7 @@
   // ---------- mobile menu, routing ----------
   $('#menu').onclick = () => $('#side').classList.toggle('open');
   $('#side').addEventListener('click', e => { if (e.target.closest('a')) $('#side').classList.remove('open'); });
-  const route = () => { const id = location.hash.slice(1), t = id && tool(id); if (t) { if (id !== view) open(t); } else if (id === 'all' || id === 'choose') allTools(id === 'choose'); else if (id === 'saved' && canList()) savedFiles(); else if (id.startsWith('cat-')) { look === 'all' ? home() : allTools(); document.getElementById(id)?.scrollIntoView(); } else home(); };
+  const route = () => { const id = location.hash.slice(1), t = id && tool(id); if (t) { if (id !== view) open(t); } else if (id === 'all' || id === 'choose') allTools(id === 'choose'); else if (id === 'pick') { view = '#pick'; document.title = 'Choose your tools · Sheetring'; homeFiles = []; askHome(true); side(); window.scrollTo(0, 0); } else if (id === 'saved' && canList()) savedFiles(); else if (id.startsWith('cat-')) { look === 'all' ? home() : allTools(); document.getElementById(id)?.scrollIntoView(); } else home(); };
   addEventListener('hashchange', route);
   // ---------- drag ring: the best tools for the dragged file, around the cursor ----------
   const cover = document.createElement('div'); cover.className = 'cover'; cover.hidden = true; document.body.append(cover);
