@@ -124,15 +124,17 @@
   // ---------- my tools: what the main window shows ----------
   // Kept in this window's storage: 'home' is null until someone answers the first question, then 'mine' (only the tools
   // they picked) or 'all' (every tool). The picked tools are the starred ones, in order. 'simple' is bigger text and buttons.
-  // A tool can put itself in a starter set with sets: ['paper'], and say how far up with place: 1.
+  // A tool can put itself in a starter set with sets: ['paper'], and say how far up with place: 1. With more: true it's
+  // offered there too, but not ticked. A tool with lead: 'what it does' is the big first card of the main window.
   const SETS = [
-    { k: 'books', l: 'Bookkeeping', s: 'For your own business or your clients', c: 'books', n: 12, ids: ['merge-pdf', 'split-pdf', 'read-text', 'sort-documents', 'batch-rename', 'find-duplicates', 'make-zip'] },
+    { k: 'books', l: 'Bookkeeping', s: 'For your own business or your clients', c: 'books', n: 6, ids: ['merge-pdf', 'split-pdf', 'read-text', 'sort-documents', 'batch-rename', 'find-duplicates', 'make-zip'] },
     { k: 'photos', l: 'Photos and video', s: 'Shrink, crop, trim and share', c: 'image', ids: ['compress-images', 'resize-images', 'crop-images', 'remove-metadata', 'compress-video', 'trim-video', 'r-reel', 'video-to-gif'] },
     { k: 'paper', l: 'Paperwork', s: 'PDFs, forms, letters and scans', c: 'pdf', ids: ['sign-pdf', 'fill-pdf-form', 'merge-pdf', 'compress-pdf', 'images-to-pdf', 'read-text', 'explain-letter'] },
     { k: 'dev', l: 'Websites and code', s: 'Format, convert, encode and check', c: 'dev', ids: ['json-formatter', 'csv-json', 'base64', 'jwt-decoder', 'regex-tester', 'timestamp', 'uuid', 'hash-text'] },
     { k: 'simple', l: 'Keep it simple', s: 'Four tools, big buttons and large text', c: 'text', n: 4, ids: ['sign-pdf', 'compress-images', 'read-text', 'read-aloud', 'explain-letter', 'merge-pdf', 'images-to-pdf'] },
   ];
-  const setTools = s => [...new Set([...tools.filter(t => t.sets?.includes(s.k)).sort((a, b) => (a.place ?? 99) - (b.place ?? 99)).map(t => t.id), ...s.ids])].filter(id => tool(id)).slice(0, s.n || 8);
+  const setTools = s => [...new Set([...tools.filter(t => t.sets?.includes(s.k) && !t.more).sort((a, b) => (a.place ?? 99) - (b.place ?? 99)).map(t => t.id), ...s.ids])].filter(id => tool(id)).slice(0, s.n || 8);
+  const moreTools = s => tools.filter(t => t.more && t.sets?.includes(s.k)).sort((a, b) => (a.place ?? 99) - (b.place ?? 99)).map(t => t.id);
   let look = store.get('home', null), simple = store.get('simple', false) === true, askRing = false;
   const setLook = v => { look = v; store.set('home', v); };
   const setSimple = v => { simple = v; store.set('simple', v); document.body.classList.toggle('simple', v); };
@@ -154,10 +156,13 @@
   }
   // then the tools of that set, all ticked: people take out what they don't need. Nothing is kept until they press Start
   function tickTools(first, again) {
-    const sets = [first], list = setTools(first), off = new Set(), box = $('.ask');
+    const extra = new Set(moreTools(first)), sets = [first], list = [...setTools(first), ...extra], off = new Set(extra), box = $('.ask');
+    const tick = id => { const t = tool(id); return `<label><input type="checkbox" value="${id}"${off.has(id) ? '' : ' checked'}>${ico(t.cat)}<span><b>${E(t.name)}${pro(t)}</b><small>${E(shortOf(t))}</small></span></label>`; };
     const draw = () => {
+      const open = box.querySelector('.tmore')?.open, main = list.filter(id => !extra.has(id));
       box.innerHTML = `<h1>Your tools</h1><p class="lead">These will be in the window. Untick what you don’t need. You can change this at any time.</p>
-        <div class="tick">${list.map(id => { const t = tool(id); return `<label><input type="checkbox" value="${id}"${off.has(id) ? '' : ' checked'}>${ico(t.cat)}<span><b>${E(t.name)}${pro(t)}</b><small>${E(shortOf(t))}</small></span></label>`; }).join('')}</div>
+        <div class="tick">${main.map(tick).join('')}</div>
+        ${extra.size ? `<details class="tmore"${open ? ' open' : ''}><summary>${extra.size} more you can add</summary><div class="tick">${[...extra].map(tick).join('')}</div></details>` : ''}
         <div class="also"><span>Add tools for</span>${SETS.filter(s => s.k !== 'simple' && !sets.includes(s)).map(s => `<button class="btn" type="button" data-more="${s.k}">${E(s.l)}</button>`).join('')}</div>
         <div class="go"><button class="btn pri" type="button" data-x="start">Start</button><button class="btn" type="button" data-x="back">Back</button></div>`;
       const n = list.length - off.size, go = box.querySelector('[data-x=start]'); go.textContent = again ? 'Use these tools' : 'Start'; go.disabled = !n; box.querySelector('.also').hidden = !box.querySelector('[data-more]');
@@ -165,7 +170,7 @@
     box.onchange = e => { const id = e.target.value; e.target.checked ? off.delete(id) : off.add(id); box.querySelector('[data-x=start]').disabled = off.size === list.length; };
     box.onclick = e => {
       const b = e.target.closest('button'); if (!b) return; const s = SETS.find(x => x.k === b.dataset.more);
-      if (s) { sets.push(s); const had = list.length; for (const id of setTools(s)) if (!list.includes(id)) list.push(id); draw(); box.querySelectorAll('.tick input')[had]?.focus(); }
+      if (s) { sets.push(s); const add = setTools(s).filter(id => !list.includes(id)); list.push(...add); for (const id of moreTools(s)) if (!list.includes(id)) { list.push(id); extra.add(id); off.add(id); } draw(); box.querySelector(`.tick [value="${add[0]}"]`)?.focus(); }
       else if (b.dataset.x === 'back') { askHome(again); window.scrollTo(0, 0); } else if (b.dataset.x === 'start') begin(first, list.filter(id => !off.has(id)), again);
     };
     draw(); box.querySelector('h1').tabIndex = -1; box.querySelector('h1').focus({ preventScroll: true }); window.scrollTo(0, 0);
@@ -181,13 +186,14 @@
   }
 
   const tile = t => `<button class="task" data-tool="${t.id}">${ico(t.cat)}<b>${E(nameOf(t))}${pro(t)}</b><span>${E(shortOf(t))}</span></button>`;
+  const leadCard = t => `<button class="task first" data-tool="${t.id}">${ico(t.cat)}<b>${E(nameOf(t))}</b><span>${E(t.lead)}</span><i class="btn pri">Open</i></button>`;
   const allLink = () => `<a class="btn more" href="#all">See all ${tools.length} tools</a>${canList() ? ' <a class="btn more" href="#saved">Saved files</a>' : ''}`;
   const footer = () => { const st = store.get('stats', { files: 0, saved: 0 }); return `<footer class="stats">${st.files ? `<b>${st.files.toLocaleString()}</b> file${st.files === 1 ? '' : 's'} done · <b>${F.size(st.saved)}</b> saved · ` : ''}<b>0 bytes</b> uploaded. Everything runs on this computer.</footer>`; };
   const dropBox = () => `<div class="drop" id="hdrop"><div class="glyph" aria-hidden="true"></div><strong>Drop a file here</strong><span>and see what you can do with it</span><span class="btn">Choose a file</span><input type="file" multiple aria-label="Choose files"></div>`;
   function myHome() {
-    const list = mine(), rec = store.get('rec', []).map(tool).filter(t => t && !isFav(t.id)).slice(0, 6);
-    const box = `<div class="tasks"><div class="thead"><h2>${simple ? 'What would you like to do?' : 'My tools'}</h2><a href="#choose" class="btn">Add or remove</a></div>${list.length ? `<div class="tgrid">${list.map(tile).join('')}</div>` : `<p class="hint">No tools here yet. Choose Add or remove to pick some.</p>`}</div>`;
-    $('#main').innerHTML = `${webBar()}<div id="sugg"></div><section class="hero mine">${simple ? box + dropBox() : dropBox() + box}</section><div id="setup"></div>
+    const list = mine(), lead = list.find(t => t.lead), rest = list.filter(t => t !== lead), rec = store.get('rec', []).map(tool).filter(t => t && !isFav(t.id)).slice(0, 6);
+    const box = `<div class="tasks"><div class="thead"><h2>${simple ? 'What would you like to do?' : 'My tools'}</h2><a href="#choose" class="btn">Add or remove</a></div>${rest.length || lead ? `<div class="tgrid">${rest.map(tile).join('')}</div>` : `<p class="hint">No tools here yet. Choose Add or remove to pick some.</p>`}</div>`;
+    $('#main').innerHTML = `${webBar()}<div id="sugg"></div><section class="hero mine">${lead ? leadCard(lead) : ''}${simple ? box + dropBox() : dropBox() + box}</section><div id="setup"></div>
       ${rec.length && !simple ? `<section class="cont"><h2>Recently used</h2><div class="chips">${rec.map(t => `<a href="#${t.id}">${E(t.name)}</a>`).join('')}</div></section>` : ''}
       <div class="morerow">${allLink()}</div>${footer()}`;
     aiNote($('.hero [data-tool=explain-letter] span'), s => { s.textContent = 'Needs a one-time download first'; });
@@ -196,7 +202,7 @@
   async function aiNote(el, say) { if (el && F.ai && !(await F.ai.ready()) && el.isConnected) say(el); }
   // after any version of the home page is drawn: tiles, dropped files, and files that came in from outside
   function wireHome() {
-    const g = $('.tgrid'); if (g) g.onclick = e => { const b = e.target.closest('.task'); if (!b) return; const k = b.dataset.tool ? { go: b.dataset.tool } : TASKS[b.dataset.task]; goTool(k.go, homeFiles.filter(f => accepts(tool(k.go), f)), { opts: k.o }); };
+    for (const g of document.querySelectorAll('.tgrid, .task.first')) g.onclick = e => { const b = e.target.closest('.task'); if (!b) return; const k = b.dataset.tool ? { go: b.dataset.tool } : TASKS[b.dataset.task]; goTool(k.go, homeFiles.filter(f => accepts(tool(k.go), f)), { opts: k.o }); };
     wireDrop($('#hdrop'), files => showSuggest(files)); dropTo = showSuggest;
   }
 
