@@ -149,12 +149,15 @@
   const pin = id => { setFavs(isFav(id) ? favs().filter(x => x !== id) : [...favs(), id]); return isFav(id); };
   document.body.classList.toggle('simple', simple);
 
-  // the first question
+  // the big card of a set: only when one of its tools has a lead, so it never promises something this copy can't do
+  const setLead = k => tools.find(t => t.lead && t.sets?.includes(k));
+  // the first question. Bookkeeping comes first and biggest, everything else is under it
   function askHome(again) {
-    const pick = [...SETS, { k: 'all', l: 'Show me everything', s: `All ${tools.length} tools on one page`, c: 'recipe' }];
-    $('#main').innerHTML = `${webBar()}<div id="setup"></div><section class="ask"><h1>What will you use Sheetring for?</h1><p class="lead">${again ? 'Your new choice replaces the tools you have now.' : 'Pick the closest one. Next, you choose which tools to keep.'}${again ? ' <a href="#">Cancel</a>' : ''}</p>
+    const big = SETS.find(s => s.k === 'books' && setLead(s.k)), pick = [...SETS.filter(s => s !== big), { k: 'all', l: 'Show me everything', s: `All ${tools.length} tools on one page`, c: 'recipe' }];
+    $('#main').innerHTML = `${webBar()}<div id="setup"></div><section class="ask"><h1>What will you use Sheetring for?</h1><p class="lead">${again ? 'Your new choice replaces the tools you have now.' : 'Pick the closest one. Next, you choose which tools to keep. Your files stay on this computer.'}${again ? ' <a href="#">Cancel</a>' : ''}</p>
+      ${big ? `<button class="task first" data-set="${big.k}">${ico(big.c)}<b>${E(big.l)}</b><span>${E(setLead(big.k).lead)}</span><i class="btn pri">Start here</i></button><h2>Or something else</h2>` : ''}
       <div class="tgrid">${pick.map(s => `<button class="task" data-set="${s.k}">${ico(s.c)}<b>${E(s.l)}</b><span>${E(s.s)}</span></button>`).join('')}</div></section><div id="sugg"></div>`;
-    $('.ask .tgrid').onclick = e => {
+    $('.ask').onclick = e => {
       const k = e.target.closest('[data-set]')?.dataset.set; if (!k) return;
       const s = SETS.find(x => x.k === k); if (!s) return begin(null, null, again); if (k === 'simple') return begin(s, setTools(s), again); tickTools(s, again);
     };
@@ -318,12 +321,13 @@
     if (look !== 'all') { if (look === 'mine') { myHome(); wireHome(); } else askHome(); takePending(); setupCard(); side(); return; }
     const fav = mine(), rec = store.get('rec', []).map(tool).filter(Boolean);
     const cont = [...fav, ...rec.filter(t => !fav.some(x => x.id === t.id))].slice(0, 8);
-    $('#main').innerHTML = `${webBar()}<div id="setup"></div>
+    $('#main').innerHTML = `${webBar()}
       <section class="hero">
+        ${setLead('books') ? leadCard(setLead('books')) : ''}
         ${dropBox()}
         <div class="tasks"><div class="thead"><h2>What do you want to do?</h2><a href="#choose" class="btn">Choose your tools</a></div><div class="tgrid">${TASKS.map((k, i) => `<button class="task" data-task="${i}">${ico(k.c)}<b>${E(k.l)}</b><span>${E(k.s)}</span></button>`).join('')}</div></div>
       </section>
-      <div id="sugg"></div>
+      <div id="sugg"></div><div id="setup"></div>
       ${cont.length ? `<section class="cont"><h2>Pick up where you left off</h2><div class="chips">${cont.map(t => `<a href="#${t.id}">${fav.some(x => x.id === t.id) ? '★ ' : ''}${E(t.name)}</a>`).join('')}</div></section>` : ''}
       <section class="recs"><h2>${ico('recipe')}Recipes<small>Several tools in a row, in one go. Save your own from any result.</small></h2><div class="rgrid">${recipes().map(r => `<a href="#${r.id}" class="rc"><b>${E(r.name)}</b><span>${r.steps.map(s => E(byId[s.id].name)).join(' → ')}</span></a>`).join('')}</div></section>
       ${CATS.filter(c => tools.some(t => t.cat === c[0])).map(c => catGrid(c, inCat(c[0]))).join('')}

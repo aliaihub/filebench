@@ -124,7 +124,7 @@
       if (!q) return;
       b.disabled = true; out.textContent = 'Thinking… (the first answer takes longer while the model loads)';
       try {
-        const r = await A.chat([{ role: 'system', content: 'You are a helpful assistant inside Sheetring, a file tools app. Answer briefly and plainly.' }, { role: 'user', content: q }], { maxTokens: 400 });
+        const r = await A.chat([{ role: 'system', content: 'You are a helpful assistant inside Sheetring, a bookkeeping and file tools app. Answer briefly and plainly.' }, { role: 'user', content: q }], { maxTokens: 400 });
         const speed = r.tokens_per_second ? ` · about ${Math.round(r.tokens_per_second * 0.75)} words a second` : '';
         el.dataset.ans = `${E(r.text)}<p class="hint">${E(status.items.find(i => i.id === r.model)?.name || r.model)} · ${r.seconds.toFixed(1)} s${speed}</p>`;
         out.innerHTML = el.dataset.ans;
