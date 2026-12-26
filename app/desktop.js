@@ -49,6 +49,8 @@
     shell: { showItemInFolder: path => call('show_in_folder', { path }), open: path => call('open_saved', { path }) },
     // pictures the web view can't show, such as HEIC, opened by Windows: gives back a JPEG's bytes
     picture: async bytes => new Uint8Array(await call('picture_open', bytes)),
+    // what #paper holds, as a PDF's bytes; sizes in inches (see t-word.js)
+    pdf: async paper => new Uint8Array(await call('page_pdf', { paper })),
     // the window is an ordinary app window; these exist so the pages' checks pass
     window: { getOptions: async () => ({ applied: {} }), setOptions: async () => { } },
     app: { dock: { setIcon: async () => { } } },

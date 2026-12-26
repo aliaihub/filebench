@@ -301,6 +301,7 @@ fn ring_uninstall() -> Result<(), String> {
 // ---------- reading text in pictures (on this computer) ----------
 
 mod ocr;
+mod print;
 
 /// The picture's bytes arrive as the raw request body; an optional language tag comes in x-lang.
 #[tauri::command]
@@ -537,6 +538,7 @@ fn main() {
             update_install,
             ocr_read,
             ocr_languages,
+            print::page_pdf,
             bridge::bridge_ready,
             bridge::bridge_reply,
             mcp_setup,

@@ -93,7 +93,7 @@
   const webOk = () => { try { return sessionStorage.getItem('fb.webok') === '1'; } catch { return false; } };
   const tool = id => byId[id] || recipeTool(id);
   const PRI = ['compress-video', 'trim-video', 'video-to-gif', 'convert-video', 'extract-audio', 'crop-video', 'compress-images', 'resize-images', 'convert-images', 'redact-image', 'remove-metadata', 'crop-images',
-    'compress-pdf', 'merge-pdf', 'sign-pdf', 'organize-pdf', 'pdf-to-images', 'split-pdf', 'convert-audio', 'trim-audio', 'clean-audio', 'normalize-audio', 'unzip', 'make-zip', 'hash-files'];
+    'word-to-pdf', 'compress-pdf', 'merge-pdf', 'sign-pdf', 'organize-pdf', 'pdf-to-images', 'split-pdf', 'convert-audio', 'trim-audio', 'clean-audio', 'normalize-audio', 'unzip', 'make-zip', 'hash-files'];
   const rankTools = list => { const rec = store.get('rec', []), rank = t => { const r = rec.indexOf(t.id), p = PRI.indexOf(t.id); return (r < 0 ? 50 : r) + (p < 0 ? 100 : p); }; return [...list].sort((a, b) => rank(a) - rank(b)); };
   async function installState() { try { return await desk.d?.install?.state() || 'unavailable'; } catch { return 'unavailable'; } }
   async function doInstall() {
@@ -471,7 +471,7 @@
     };
     $('#fl', el).onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; if (b.dataset.a === 'rm') files.splice(i, 1); if (b.dataset.a === 'up' && i) [files[i - 1], files[i]] = [files[i], files[i - 1]]; if (b.dataset.a === 'dn' && i < files.length - 1) [files[i + 1], files[i]] = [files[i], files[i + 1]]; list(); };
     const addFiles = fs => { const ok = fs.filter(f => accepts(t, f)); files = t.multi ? [...files, ...ok] : ok.slice(0, 1).length ? ok.slice(0, 1) : files; list(); wrong(fs.filter(f => !accepts(t, f))); };
-    const KIND = [[/image\/|\.jpe?g|\.png/, 'photos'], [/\.pdf/, 'PDFs'], [/video\/|\.mp4/, 'videos'], [/audio\/|\.mp3/, 'sound files'], [/\.zip/, 'ZIP files'], [/\.csv|\.xlsx/, 'spreadsheets'], [/\.txt/, 'text files']];
+    const KIND = [[/image\/|\.jpe?g|\.png/, 'photos'], [/\.pdf/, 'PDFs'], [/video\/|\.mp4/, 'videos'], [/audio\/|\.mp3/, 'sound files'], [/\.zip/, 'ZIP files'], [/\.csv|\.xlsx/, 'spreadsheets'], [/\.txt/, 'text files'], [/\.docx/, 'Word files']];
     const wrong = bad => {
       $('.wrong', el)?.remove(); if (!bad.length) return;
       const takes = KIND.filter(([r]) => r.test(t.accept)).map(k => k[1]), one = bad.length === 1, list = takes.length > 1 ? takes.slice(0, -1).join(', ') + ' and ' + takes.at(-1) : takes[0];
@@ -518,7 +518,7 @@
     const addResult = r => {
       const res = $('#res', el), li = document.createElement('li'); let ul = $('ul.out', res); if (!ul) { ul = document.createElement('ul'); ul.className = 'out'; res.append(ul); }
       if (r.err) { li.innerHTML = `<div class="row"><span class="n">${E(r.src?.name || 'Error')}</span></div><p class="err">${E(r.err)}</p>`; ul.append(li); return; }
-      const d = r.blob && r.src && !r.first ? Math.round((r.blob.size / r.src.size - 1) * 100) : null;
+      const d = r.blob && r.src && !r.show ? Math.round((r.blob.size / r.src.size - 1) * 100) : null;
       li.innerHTML = `<div class="row">${r.blob ? `<span class="n">${E(r.path || r.name)}</span><span class="hint">${F.size(r.blob.size)}</span>${d !== null && d !== 0 ? `<span class="d ${d < 0 ? 'down' : 'up'}">${d > 0 ? '+' : ''}${d}%</span>` : ''}<button class="btn" data-a="save">Save</button>` : ''}${r.text || r.copy ? '<button class="btn" data-a="copy">Copy</button>' : ''}</div>${r.note ? `<p class="hint">${E(r.note)}</p>` : ''}`;
       const type = r.blob?.type || '', e = F.ext(r.name || '');
       if (r.blob && (/^image/.test(type) || /^(png|jpe?g|webp|gif|svg)$/.test(e))) { const i = new Image(); i.src = URL.createObjectURL(r.blob); i.alt = r.name; li.append(i); if (r.src && r.src !== r.blob && isImg(r.src)) compare(i, r.src); }
@@ -714,7 +714,7 @@
   // words that say nothing about it. A tool that has every word comes first, then the ones that have most of them.
   const SAY = {
     'compress-pdf': 'too big email send attach', 'merge-pdf': 'together files one', 'images-to-pdf': 'scan pictures one file', 'sign-pdf': 'signature write contract agreement', 'fill-pdf-form': 'write type form fields',
-    'pdf-text': 'word docx copy edit', 'read-text': 'copy type out', 'convert-images': 'iphone heic open jpg png', 'compress-video': 'too big email send whatsapp', 'trim-video': 'shorten part', 'delete-pages': 'take out page', 'extract-pages': 'take out save one page',
+    'word-to-pdf': 'turn change email send', 'pdf-text': 'copy edit', 'read-text': 'copy type out', 'convert-images': 'iphone heic open jpg png', 'compress-video': 'too big email send whatsapp', 'trim-video': 'shorten part', 'delete-pages': 'take out page', 'extract-pages': 'take out save one page',
     'organize-pdf': 'move page order', 'split-pdf': 'separate page', 'add-password': 'lock protect file', 'remove-password': 'unlock open locked file', 'redact-image': 'hide cover black out blur name address number face', 'extract-audio': 'music sound song mp3', 'mute-video': 'no sound silent quiet',
     'rotate-images': 'sideways upside down straighten', 'rotate-video': 'sideways upside down', 'rotate-pdf': 'sideways upside down', 'crop-images': 'passport square edges', 'resize-images': 'passport dimensions bigger', 'find-duplicates': 'double same copies photo', 'sort-documents': 'organize tidy folder mess',
     'unzip': 'extract unpack', 'make-zip': 'folder email together', 'remove-metadata': 'location gps private', 'normalize-audio': 'too quiet louder', 'volume-audio': 'too quiet louder', 'compress-images': 'too big email send', 'explain-letter': 'understand government', 'read-aloud': 'speak listen bigger',
