@@ -286,6 +286,9 @@ body.ghost #shelf{display:none}
 
 /* ---------- results ---------- */
 .win{display:flex;flex-direction:column;gap:2px;margin-bottom:12px;padding:16px 18px;border-radius:12px;background:var(--ok);color:#fff;animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+.win .btn{align-self:flex-start;margin-top:10px;background:#fff;color:#0b0c0e;border-color:#fff}
+.note.wrong{flex-direction:column;align-items:flex-start;margin:12px 0 0}
+.out .row.after{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}.out .row.after .n{font-weight:400}
 .win.plain{background:var(--ink);color:var(--bg)}
 .win b{font:700 30px/1.1 "Inter Tight",sans-serif}.win span{font-size:14px;opacity:.9}
 @keyframes pop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}

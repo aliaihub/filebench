@@ -83,7 +83,7 @@
     const n = (f.name || '').toLowerCase(), type = f.type || '';
     return t.accept.split(',').map(s => s.trim().toLowerCase()).some(a => a === '*/*' || (a.endsWith('/*') ? type.startsWith(a.slice(0, -1)) : a.startsWith('.') ? n.endsWith(a) : type === a));
   };
-  const suggest = files => tools.filter(t => t.kind !== 'text' && t.accept && files.every(f => accepts(t, f)) && (t.multi || files.length === 1 || t.all))
+  const suggest = files => tools.filter(t => t.kind !== 'text' && t.accept && (look === 'all' || look == null || t.cat !== 'dev' || isFav(t.id) || mine().some(m => m.cat === 'dev')) && files.every(f => accepts(t, f)) && (t.multi || files.length === 1 || t.all))
     .sort((a, b) => (a.accept === '*/*') - (b.accept === '*/*'));
 
   // ---------- desktop or window ----------
@@ -117,24 +117,30 @@
     'split-pdf': ['Split a PDF', 'Into pages or parts'], 'sort-documents': ['Sort my documents', 'Into folders by type'], 'batch-rename': ['Rename many files', 'All in one go'],
     'find-duplicates': ['Find duplicate files', 'Spot identical copies'], 'make-zip': ['Pack files into a ZIP', 'One file to send'], 'json-formatter': ['Tidy up JSON', 'Format and check it'],
     'csv-json': ['Turn CSV into JSON', 'Or JSON into CSV'], base64: ['Encode Base64', 'Or decode it'], 'jwt-decoder': ['Read a JWT', 'See what a token holds'], 'regex-tester': ['Test a pattern', 'Try a regex on text'],
+    'convert-images': ['Change a photo’s type', 'iPhone photos to JPG, and more'], 'rotate-images': ['Turn a photo around', 'Fix a sideways photo'], 'redact-image': ['Hide part of a photo', 'Cover names, faces or numbers'], 'images-to-gif': ['Turn photos into a GIF', 'A short moving picture'], 'watermark-images': ['Put my name on photos', 'So people know they’re yours'],
+    'pdf-text': ['Copy the words out of a PDF', 'To paste somewhere else'], 'pdf-to-images': ['Turn a PDF into photos', 'One for each page'], 'delete-pages': ['Take pages out of a PDF', 'Remove what you don’t need'], 'extract-pages': ['Save some pages of a PDF', 'As a new file'], 'organize-pdf': ['Change the page order', 'Move, turn or remove pages'], 'rotate-pdf': ['Turn PDF pages around', 'Fix sideways pages'],
+    'add-password': ['Lock a PDF with a password', 'Only people who know it can open it'], 'remove-password': ['Take the password off a PDF', 'When you know the password'], 'watermark-pdf': ['Stamp a PDF', 'With DRAFT, COPY or your own words'], 'page-numbers': ['Number the pages of a PDF', 'At the top or bottom'],
+    'extract-audio': ['Save the music or sound of a video', 'As a sound file'], 'mute-video': ['Take the sound out of a video', 'Keep only the picture'], 'rotate-video': ['Turn a video around', 'Fix a sideways video'], 'merge-videos': ['Join videos together', 'Several into one'], 'convert-video': ['Change a video’s type', 'So it plays anywhere'], 'trim-audio': ['Cut a sound or song', 'Keep only the part you want'], unzip: ['Open a ZIP file', 'See and save what’s inside'],
     timestamp: ['Convert a timestamp', 'Unix time and dates'], uuid: ['Make unique IDs', 'As many as you need'], 'hash-text': ['Hash some text', 'SHA-256 and others'],
   };
-  const plain = t => t.plain || PLAIN[t.id], nameOf = t => simple && plain(t)?.[0] || t.name, shortOf = t => plain(t)?.[1] || t.d.split(/[.:] /)[0].replace(/\.$/, '');
+  const plain = t => t.plain || PLAIN[t.id], nameOf = t => (simple || look !== 'all' && t.cat !== 'dev') && plain(t)?.[0] || t.name, shortOf = t => plain(t)?.[1] || t.d.split(/[.:] /)[0].replace(/\.$/, '');
 
   // ---------- my tools: what the main window shows ----------
   // Kept in this window's storage: 'home' is null until someone answers the first question, then 'mine' (only the tools
   // they picked) or 'all' (every tool). The picked tools are the starred ones, in order. 'simple' is bigger text and buttons.
   // A tool can put itself in a starter set with sets: ['paper'], and say how far up with place: 1. With more: true it's
-  // offered there too, but not ticked. A tool with lead: 'what it does' is the big first card of the main window.
+  // offered there too, but not ticked. A set with own: true starts with its own tools; the ones that don't fit are offered.
+  // A tool with lead: 'what it does' is the big first card of the main window.
   const SETS = [
     { k: 'books', l: 'Bookkeeping', s: 'For your own business or your clients', c: 'books', n: 6, ids: ['merge-pdf', 'split-pdf', 'read-text', 'sort-documents', 'batch-rename', 'find-duplicates', 'make-zip'] },
     { k: 'photos', l: 'Photos and video', s: 'Shrink, crop, trim and share', c: 'image', ids: ['compress-images', 'resize-images', 'crop-images', 'remove-metadata', 'compress-video', 'trim-video', 'r-reel', 'video-to-gif'] },
-    { k: 'paper', l: 'Paperwork', s: 'PDFs, forms, letters and scans', c: 'pdf', ids: ['sign-pdf', 'fill-pdf-form', 'merge-pdf', 'compress-pdf', 'images-to-pdf', 'read-text', 'explain-letter'] },
+    { k: 'paper', l: 'Paperwork', s: 'PDFs, forms, letters and scans', c: 'pdf', own: true, ids: ['sign-pdf', 'fill-pdf-form', 'merge-pdf', 'compress-pdf', 'images-to-pdf', 'read-text'] },
     { k: 'dev', l: 'Websites and code', s: 'Format, convert, encode and check', c: 'dev', ids: ['json-formatter', 'csv-json', 'base64', 'jwt-decoder', 'regex-tester', 'timestamp', 'uuid', 'hash-text'] },
     { k: 'simple', l: 'Keep it simple', s: 'Four tools, big buttons and large text', c: 'text', n: 4, ids: ['sign-pdf', 'compress-images', 'read-text', 'read-aloud', 'explain-letter', 'merge-pdf', 'images-to-pdf'] },
   ];
-  const setTools = s => [...new Set([...tools.filter(t => t.sets?.includes(s.k) && !t.more).sort((a, b) => (a.place ?? 99) - (b.place ?? 99)).map(t => t.id), ...s.ids])].filter(id => tool(id)).slice(0, s.n || 8);
-  const moreTools = s => tools.filter(t => t.more && t.sets?.includes(s.k)).sort((a, b) => (a.place ?? 99) - (b.place ?? 99)).map(t => t.id);
+  const inSet = (s, more) => tools.filter(t => t.sets?.includes(s.k) && !t.more === !more).sort((a, b) => (a.place ?? 99) - (b.place ?? 99)).map(t => t.id);
+  const setTools = s => [...new Set(s.own ? [...s.ids, ...inSet(s)] : [...inSet(s), ...s.ids])].filter(id => tool(id)).slice(0, s.n || 8);
+  const moreTools = s => { const has = setTools(s); return [...(s.own ? inSet(s) : []), ...inSet(s, true)].filter(id => !has.includes(id)); };
   let look = store.get('home', null), simple = store.get('simple', false) === true, askRing = false;
   const setLook = v => { look = v; store.set('home', v); };
   const setSimple = v => { simple = v; store.set('simple', v); document.body.classList.toggle('simple', v); };
@@ -157,7 +163,7 @@
   // then the tools of that set, all ticked: people take out what they don't need. Nothing is kept until they press Start
   function tickTools(first, again) {
     const extra = new Set(moreTools(first)), sets = [first], list = [...setTools(first), ...extra], off = new Set(extra), box = $('.ask');
-    const tick = id => { const t = tool(id); return `<label><input type="checkbox" value="${id}"${off.has(id) ? '' : ' checked'}>${ico(t.cat)}<span><b>${E(t.name)}${pro(t)}</b><small>${E(shortOf(t))}</small></span></label>`; };
+    const tick = id => { const t = tool(id); return `<label><input type="checkbox" value="${id}"${off.has(id) ? '' : ' checked'}>${ico(t.cat)}<span><b>${E(nameOf(t))}${pro(t)}</b><small>${E(shortOf(t))}</small></span></label>`; };
     const draw = () => {
       const open = box.querySelector('.tmore')?.open, main = list.filter(id => !extra.has(id));
       box.innerHTML = `<h1>Your tools</h1><p class="lead">These will be in the window. Untick what you don’t need. You can change this at any time.</p>
@@ -188,13 +194,13 @@
   const tile = t => `<button class="task" data-tool="${t.id}">${ico(t.cat)}<b>${E(nameOf(t))}${pro(t)}</b><span>${E(shortOf(t))}</span></button>`;
   const leadCard = t => `<button class="task first" data-tool="${t.id}">${ico(t.cat)}<b>${E(nameOf(t))}</b><span>${E(t.lead)}</span><i class="btn pri">Open</i></button>`;
   const allLink = () => `<a class="btn more" href="#all">See all ${tools.length} tools</a>${canList() ? ' <a class="btn more" href="#saved">Saved files</a>' : ''}`;
-  const footer = () => { const st = store.get('stats', { files: 0, saved: 0 }); return `<footer class="stats">${st.files ? `<b>${st.files.toLocaleString()}</b> file${st.files === 1 ? '' : 's'} done · <b>${F.size(st.saved)}</b> saved · ` : ''}<b>0 bytes</b> uploaded. Everything runs on this computer.</footer>`; };
+  const footer = () => { const st = store.get('stats', { files: 0, saved: 0 }); return `<footer class="stats">${st.files ? `<b>${st.files.toLocaleString()}</b> file${st.files === 1 ? '' : 's'} done · <b>${F.size(st.saved)}</b> saved · ` : ''}<b>Nothing is uploaded.</b> Your files stay on this computer.</footer>`; };
   const dropBox = () => `<div class="drop" id="hdrop"><div class="glyph" aria-hidden="true"></div><strong>Drop a file here</strong><span>and see what you can do with it</span><span class="btn">Choose a file</span><input type="file" multiple aria-label="Choose files"></div>`;
   function myHome() {
     const list = mine(), lead = list.find(t => t.lead), rest = list.filter(t => t !== lead), rec = store.get('rec', []).map(tool).filter(t => t && !isFav(t.id)).slice(0, 6);
     const box = `<div class="tasks"><div class="thead"><h2>${simple ? 'What would you like to do?' : 'My tools'}</h2><a href="#choose" class="btn">Add or remove</a></div>${rest.length || lead ? `<div class="tgrid">${rest.map(tile).join('')}</div>` : `<p class="hint">No tools here yet. Choose Add or remove to pick some.</p>`}</div>`;
     $('#main').innerHTML = `${webBar()}<div id="sugg"></div><section class="hero mine">${lead ? leadCard(lead) : ''}${simple ? box + dropBox() : dropBox() + box}</section><div id="setup"></div>
-      ${rec.length && !simple ? `<section class="cont"><h2>Recently used</h2><div class="chips">${rec.map(t => `<a href="#${t.id}">${E(t.name)}</a>`).join('')}</div></section>` : ''}
+      ${rec.length && !simple ? `<section class="cont"><h2>Recently used</h2><div class="chips">${rec.map(t => `<a href="#${t.id}">${E(nameOf(t))}</a>`).join('')}</div></section>` : ''}
       <div class="morerow">${allLink()}</div>${footer()}`;
     aiNote($('.hero [data-tool=explain-letter] span'), s => { s.textContent = 'Needs a one-time download first'; });
   }
@@ -207,7 +213,7 @@
   }
 
   // every tool, with a star to keep it on the main window. With edit: also what's on the main window now, and its order
-  const catGrid = ([c, name, blurb], ts, stars) => `<section class="cat" id="cat-${c}"><h2>${ico(c)}${name}<small>${ts.length} tools · ${blurb}</small></h2><div class="grid">${ts.map(t => { const a = `<a href="#${t.id}"><b>${E(t.name)}${pro(t)}</b><span>${E(t.d)}</span></a>`; return stars ? `<div class="pinned" data-t="${t.id}">${a}<button class="pin" data-pin="${t.id}">★</button></div>` : a; }).join('')}</div></section>`;
+  const catGrid = ([c, name, blurb], ts, stars) => `<section class="cat" id="cat-${c}"><h2>${ico(c)}${name}<small>${ts.length} tools · ${blurb}</small></h2><div class="grid">${ts.map(t => { const a = `<a href="#${t.id}"><b>${E(nameOf(t))}${pro(t)}</b><span>${E(t.d)}</span></a>`; return stars ? `<div class="pinned" data-t="${t.id}">${a}<button class="pin" data-pin="${t.id}">★</button></div>` : a; }).join('')}</div></section>`;
   function allTools(edit) {
     view = edit ? '#choose' : '#all'; document.title = (edit ? 'Choose your tools' : 'All tools') + ' · Sheetring'; homeFiles = []; dropTo = null;
     const cats = [['recipe', 'Recipes', 'Several tools in a row, in one go'], ...CATS.filter(c => tools.some(t => t.cat === c[0]))], of = c => c === 'recipe' ? recipes().map(x => tool(x.id)).filter(Boolean) : inCat(c);
@@ -219,9 +225,9 @@
       <div id="tcats">${cats.map(c => catGrid(c, of(c[0]), true)).join('')}</div><p class="hint" id="tnone" hidden>No tool matches that. Try another word.</p>`;
     const M = $('#main'), marks = () => {
       if (!$('#tcats')) return;
-      M.querySelectorAll('[data-pin]').forEach(b => { const on = isFav(b.dataset.pin), n = tool(b.dataset.pin).name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', `Keep ${n} on the main window`); b.title = on ? 'On your main window. Click to remove it' : 'Keep on your main window'; });
+      M.querySelectorAll('[data-pin]').forEach(b => { const on = isFav(b.dataset.pin), n = nameOf(tool(b.dataset.pin)); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', `Keep ${n} on the main window`); b.title = on ? 'On your main window. Click to remove it' : 'Keep on your main window'; });
       const now = $('#now'); if (!now) return; const list = mine();
-      now.innerHTML = list.map((t, i) => `<li data-id="${t.id}">${ico(t.cat)}<b>${E(t.name)}</b><button data-x="up" aria-label="Move ${E(t.name)} up" title="Move up" ${i ? '' : 'disabled'}>↑</button><button data-x="down" aria-label="Move ${E(t.name)} down" title="Move down" ${i < list.length - 1 ? '' : 'disabled'}>↓</button><button data-x="off" aria-label="Remove ${E(t.name)}" title="Remove">×</button></li>`).join('') || '<li class="hint">Nothing yet. Add a set, or click the stars below.</li>';
+      now.innerHTML = list.map((t, i) => `<li data-id="${t.id}">${ico(t.cat)}<b>${E(nameOf(t))}</b><button data-x="up" aria-label="Move ${E(nameOf(t))} up" title="Move up" ${i ? '' : 'disabled'}>↑</button><button data-x="down" aria-label="Move ${E(nameOf(t))} down" title="Move down" ${i < list.length - 1 ? '' : 'disabled'}>↓</button><button data-x="off" aria-label="Remove ${E(nameOf(t))}" title="Remove">×</button></li>`).join('') || '<li class="hint">Nothing yet. Add a set, or click the stars below.</li>';
     };
     const changed = () => { if (edit && look !== 'mine') { setLook('mine'); $('#oall').checked = false; } marks(); side(); };
     const undoable = (m, was) => F.toast(m, { label: 'Undo', fn: () => { setFavs(was); if ($('#now')) marks(); else if (!view) home(); side(); } });
@@ -240,8 +246,8 @@
     };
     if (edit) { $('#oall').onchange = e => { setLook(e.target.checked ? 'all' : 'mine'); side(); }; $('#osim').onchange = e => setSimple(e.target.checked); }
     $('#tfind').oninput = e => {
-      const q = e.target.value.trim(); let any = false;
-      M.querySelectorAll('#tcats .cat').forEach(c => { let n = 0; c.querySelectorAll('.pinned').forEach(d => { const ok = score({ kw: '', ...tool(d.dataset.t) }, q) > 0; d.hidden = !ok; n += ok; }); c.hidden = !n; any ||= n > 0; });
+      const q = e.target.value.trim(), found = new Set(search([...M.querySelectorAll('#tcats .pinned')].map(d => tool(d.dataset.t)), q).map(t => t.id)); let any = false;
+      M.querySelectorAll('#tcats .cat').forEach(c => { let n = 0; c.querySelectorAll('.pinned').forEach(d => { const ok = !q || found.has(d.dataset.t); d.hidden = !ok; n += ok; }); c.hidden = !n; any ||= n > 0; });
       $('#tnone').hidden = any;
     };
     marks(); side(); window.scrollTo(0, 0);
@@ -293,7 +299,7 @@
     document.body.classList.toggle('asking', look == null && !view);   // nothing beside the first question
     const at = (v, text) => `<a href="${v}" class="${view === v || '#' + view === v ? 'on' : ''}">${text}</a>`;
     if (look !== 'all') {   // only the tools they chose. Everything else is behind one link
-      $('#side').innerHTML = `${canList() ? at('#saved', 'Saved files') : ''}${fav.length ? `<h3>My tools</h3>${fav.map(t => at('#' + t.id, E(t.name))).join('')}` : ''}<hr>${at(look ? '#choose' : '#pick', look ? 'Add or remove tools' : 'Choose your tools')}${at('#all', 'All tools')}`; return;
+      $('#side').innerHTML = `${canList() ? at('#saved', 'Saved files') : ''}${fav.length ? `<h3>My tools</h3>${fav.map(t => at('#' + t.id, E(nameOf(t)))).join('')}` : ''}<hr>${at(look ? '#choose' : '#pick', look ? 'Add or remove tools' : 'Choose your tools')}${at('#all', 'All tools')}`; return;
     }
     let h = canList() ? `<a href="#saved" class="${view === '#saved' ? 'on' : ''}">Saved files</a>` : '';
     h += at('#pick', 'Show fewer tools');
@@ -384,10 +390,10 @@
   // ---------- tool page ----------
   const starText = on => `<span aria-hidden="true">${on ? '★</span><span class="sl">On my main window' : '☆</span><span class="sl">Add to main window'}</span>`;
   function open(t) {
-    view = t.id; document.title = t.name + ' · Sheetring';
+    view = t.id; document.title = nameOf(t) + ' · Sheetring';
     const rec = store.get('rec', []).filter(x => x !== t.id); rec.unshift(t.id); store.set('rec', rec.slice(0, 8));
     const fav = store.get('fav', []).includes(t.id), cat = CATS.find(c => c[0] === t.cat) || ['recipe', 'Recipes'];
-    $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${cat[1]}</div><div class="th">${ico(t.cat)}<h1>${E(nameOf(t))}${pro(t)}</h1>${t.user ? '<button class="btn" id="rdel">Delete recipe</button>' : ''}<button class="star ${fav ? 'on' : ''}" id="star" aria-pressed="${fav}" aria-label="Keep on my main window">${starText(fav)}</button></div><p class="lead">${E(t.d)}</p>${webBar()}<div id="tool"></div>`;
+    $('#main').innerHTML = `<div class="crumb"><a href="#">Home</a> / ${cat[1]}</div><div class="th">${ico(t.cat)}<h1>${E(nameOf(t))}${pro(t)}</h1>${t.user ? '<button class="btn" id="rdel">Delete recipe</button>' : ''}<button class="star ${fav ? 'on' : ''}" id="star" aria-pressed="${fav}" aria-label="Keep on my main window">${starText(fav)}</button></div><p class="lead">${E(t.d)}</p>${webBar()}<div id="tool" data-id="${t.id}"></div>`;
     $('#rdel')?.addEventListener('click', () => { store.set('recipes', store.get('recipes', []).filter(r => r.id !== t.id)); F.toast('Recipe deleted.'); location.hash = ''; });
     $('#star').onclick = () => { const on = pin(t.id); $('#star').classList.toggle('on', on); $('#star').setAttribute('aria-pressed', on); $('#star').innerHTML = starText(on); F.toast(on ? 'Added to your main window.' : 'Removed from your main window.'); side(); };
     const el = $('#tool'); dropTo = null;
@@ -464,7 +470,14 @@
       pv?.file(files[0], files.length);
     };
     $('#fl', el).onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; if (b.dataset.a === 'rm') files.splice(i, 1); if (b.dataset.a === 'up' && i) [files[i - 1], files[i]] = [files[i], files[i - 1]]; if (b.dataset.a === 'dn' && i < files.length - 1) [files[i + 1], files[i]] = [files[i], files[i + 1]]; list(); };
-    const addFiles = fs => { const ok = fs.filter(f => accepts(t, f)), bad = fs.length - ok.length; files = t.multi ? [...files, ...ok] : ok.slice(0, 1).length ? ok.slice(0, 1) : files; list(); if (bad) F.toast(bad + ' file' + (bad > 1 ? 's' : '') + ' skipped: not a type this tool takes.'); };
+    const addFiles = fs => { const ok = fs.filter(f => accepts(t, f)); files = t.multi ? [...files, ...ok] : ok.slice(0, 1).length ? ok.slice(0, 1) : files; list(); wrong(fs.filter(f => !accepts(t, f))); };
+    const KIND = [[/image\/|\.jpe?g|\.png/, 'photos'], [/\.pdf/, 'PDFs'], [/video\/|\.mp4/, 'videos'], [/audio\/|\.mp3/, 'sound files'], [/\.zip/, 'ZIP files'], [/\.csv|\.xlsx/, 'spreadsheets'], [/\.txt/, 'text files']];
+    const wrong = bad => {
+      $('.wrong', el)?.remove(); if (!bad.length) return;
+      const takes = KIND.filter(([r]) => r.test(t.accept)).map(k => k[1]), one = bad.length === 1, list = takes.length > 1 ? takes.slice(0, -1).join(', ') + ' and ' + takes.at(-1) : takes[0];
+      $('#fd', el).insertAdjacentHTML('afterend', `<div class="note wrong" role="status"><span><b>${one ? `“${E(bad[0].name)}” doesn’t work here.` : `${bad.length} of these files don’t work here.`}</b>${list ? ` This tool takes ${list}.` : ''}</span><button class="btn" type="button">See what I can do with ${one ? 'it' : 'them'}</button></div>`);
+      $('.wrong .btn', el).onclick = () => { pending = bad; location.hash = ''; };
+    };
     wireDrop($('#fd', el), addFiles);
     dropTo = addFiles;
     const go = async () => {
@@ -487,27 +500,31 @@
       const srcs = !t.all && ok.length && ok.every(r => r.src) ? [...new Set(ok.map(r => r.src))] : [];
       stat.textContent = `Done in ${secs}s`;
       btn.disabled = false; setTimeout(() => bar.hidden = true, 600);
-      if (ok.length) { tally(ok, srcs); win(ok, srcs, secs); }
-      footer();
+      if (ok.length) { tally(ok, srcs); if (!ok[0].first) win(ok, srcs, secs); }
+      footer(); show();
     };
+    // on a narrow window the results are under the button: bring them up when they're out of sight
+    const show = () => { const b = $('#res', el)?.parentElement; if (b && b.getBoundingClientRect().top > innerHeight * .55) b.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
     // the moment: how much smaller, or simply done
     const win = (ok, srcs, secs) => {
       const shrinks = /compress|shrink|smaller/i.test(t.id + ' ' + (t.kw || '') + ' ' + t.d); // a trim or crop is smaller too, but that's not the point of it
       const i = srcs.reduce((a, f) => a + f.size, 0), out = ok.reduce((a, r) => a + r.blob.size, 0), pct = i && shrinks ? Math.round((1 - out / i) * 100) : 0;
       const w = document.createElement('div'); w.className = 'win' + (pct > 0 ? '' : ' plain');
       w.innerHTML = pct > 0 ? `<b>${pct}% smaller</b><span>${F.size(i)} → ${F.size(out)} · ${ok.length} file${ok.length > 1 ? 's' : ''} · ${secs}s</span>` : `<b>${out >= i && i && t.id.startsWith('compress') ? 'Already small' : 'Done'}</b><span>${ok.length} file${ok.length > 1 ? 's' : ''} ready · ${secs}s</span>`;
-      $('#res', el).prepend(w);
+      if (ok.length > 1) w.insertAdjacentHTML('beforeend', `<button class="btn" data-a="all">${desk.disk ? `Save all ${ok.length}` : 'Save all as ZIP'}</button>`);
+      $('#res', el).prepend(w); const all = $('[data-a=all]', w); if (all) all.onclick = () => saveAll(ok);
     };
+    const saveAll = async ok => { if (desk.disk) { for (const r of ok) await F.save(r.path || r.name, r.blob); } else F.save(F.base(files[0]?.name || 'results') + '-' + t.id + '.zip', await F.zipOf(ok.map(r => ({ name: r.path || r.name, blob: r.blob })))); };
     const addResult = r => {
       const res = $('#res', el), li = document.createElement('li'); let ul = $('ul.out', res); if (!ul) { ul = document.createElement('ul'); ul.className = 'out'; res.append(ul); }
       if (r.err) { li.innerHTML = `<div class="row"><span class="n">${E(r.src?.name || 'Error')}</span></div><p class="err">${E(r.err)}</p>`; ul.append(li); return; }
-      const d = r.blob && r.src ? Math.round((r.blob.size / r.src.size - 1) * 100) : null;
+      const d = r.blob && r.src && !r.first ? Math.round((r.blob.size / r.src.size - 1) * 100) : null;
       li.innerHTML = `<div class="row">${r.blob ? `<span class="n">${E(r.path || r.name)}</span><span class="hint">${F.size(r.blob.size)}</span>${d !== null && d !== 0 ? `<span class="d ${d < 0 ? 'down' : 'up'}">${d > 0 ? '+' : ''}${d}%</span>` : ''}<button class="btn" data-a="save">Save</button>` : ''}${r.text || r.copy ? '<button class="btn" data-a="copy">Copy</button>' : ''}</div>${r.note ? `<p class="hint">${E(r.note)}</p>` : ''}`;
       const type = r.blob?.type || '', e = F.ext(r.name || '');
       if (r.blob && (/^image/.test(type) || /^(png|jpe?g|webp|gif|svg)$/.test(e))) { const i = new Image(); i.src = URL.createObjectURL(r.blob); i.alt = r.name; li.append(i); if (r.src && r.src !== r.blob && isImg(r.src)) compare(i, r.src); }
       else if (r.blob && /^(mp4|webm)$/.test(e)) { const v = document.createElement('video'); v.controls = true; v.src = URL.createObjectURL(r.blob); v.preload = 'metadata'; li.append(v); }
       else if (r.blob && /^(mp3|m4a)$/.test(e)) { const a = document.createElement('audio'); a.controls = true; a.src = URL.createObjectURL(r.blob); li.append(a); }
-      if (r.show) r.show(li); else if (r.text) { const pre = document.createElement('pre'); pre.textContent = r.text; li.append(pre); }
+      if (r.show) { r.show(li); if (r.first) { const row = $('.row', li); row.classList.add('after'); $('.n', row).textContent = r.first; li.append(row); } } else if (r.text) { const pre = document.createElement('pre'); pre.textContent = r.text; li.append(pre); }
       li.onclick = ev => { const a = ev.target.closest('button')?.dataset.a; if (a === 'save') F.save(r.path || r.name, r.blob); if (a === 'copy') F.copy(r.copy || r.text); };
       ul.append(li);
     };
@@ -517,12 +534,10 @@
       const f = document.createElement('div'); f.className = 'pipe';
       const asFiles = ok.map(asFile), next = rankTools(suggest(asFiles).filter(x => x.id !== t.id));
       const steps = [...chain, ...(t.steps || [{ id: t.id, o: Object.fromEntries(Object.entries(used).filter(([k]) => t.opts?.find(p => p.k === k)?.t !== 'pw')) }])];
-      f.innerHTML = (ok.length > 1 ? `<button class="btn pri" data-a="all">${desk.disk ? 'Save all' : 'Save all as ZIP'}</button>` : '') +
-        (next.length ? `<div class="next"><span class="hint">Next</span>${next.slice(0, 3).map(x => `<button class="btn" data-next="${x.id}">${E(x.name)} →</button>`).join('')}${next.length > 3 ? `<select aria-label="Send results to another tool"><option value="">More tools…</option>${next.slice(3).map(x => `<option value="${x.id}">${E(x.name)}</option>`).join('')}</select>` : ''}</div>` : '') +
+      f.innerHTML = (next.length ? `<div class="next"><span class="hint">Next</span>${next.slice(0, 3).map(x => `<button class="btn" data-next="${x.id}">${E(nameOf(x))} →</button>`).join('')}${next.length > 3 ? `<select aria-label="Send results to another tool"><option value="">More tools…</option>${next.slice(3).map(x => `<option value="${x.id}">${E(nameOf(x))}</option>`).join('')}</select>` : ''}</div>` : '') +
         (steps.length > 1 ? `<div class="keep" id="keep"><button class="btn" data-a="rec">Save these ${steps.length} steps as a recipe</button><span class="hint">${steps.map(s => E(byId[s.id].name)).join(' → ')}</span></div>` : '');
       f.onclick = async e => {
         const a = e.target.closest('button'); if (!a) return;
-        if (a.dataset.a === 'all') { if (desk.disk) { for (const r of ok) await F.save(r.path || r.name, r.blob); } else F.save(F.base(files[0]?.name || 'results') + '-' + t.id + '.zip', await F.zipOf(ok.map(r => ({ name: r.path || r.name, blob: r.blob })))); }
         if (a.dataset.next) goTool(a.dataset.next, asFiles, { chain: steps });
         if (a.dataset.a === 'rec') {
           const k = $('#keep', f); k.innerHTML = `<input type="text" id="rname" aria-label="Recipe name" value="${E(steps.map(s => byId[s.id].name).join(', then '))}"><button class="btn pri" data-a="recok">Save recipe</button>`; $('#rname', k).select();
@@ -695,9 +710,45 @@
 
   // ---------- palette ----------
   const pal = $('#pal'), palq = $('#palq'), pall = $('#pall'); let hits = [], sel = 0;
-  const score = (t, q) => { const n = t.name.toLowerCase(), hay = (n + ' ' + (plain(t) || []).join(' ') + ' ' + t.kw + ' ' + t.d + ' ' + t.cat).toLowerCase(), ws = q.toLowerCase().split(/\s+/).filter(Boolean); if (!ws.length) return 1; let s = 0; for (const w of ws) { if (n.startsWith(w)) s += 5; else if (n.includes(w)) s += 3; else if (hay.includes(w)) s += 1; else return 0; } return s; };
-  const palDraw = () => { const q = palq.value.trim(); hits = tools.map(t => [t, score(t, q)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 12).map(x => x[0]); sel = Math.min(sel, Math.max(0, hits.length - 1)); pall.innerHTML = hits.length ? hits.map((t, i) => `<li class="${i === sel ? 'on' : ''}"><a href="#${t.id}">${E(t.name)}<span>${CATS.find(c => c[0] === t.cat)[1]}</span></a></li>`).join('') : '<li class="empty">No tool matches. Try a shorter word.</li>'; };
-  const palOpen = () => { pal.hidden = false; palq.value = ''; sel = 0; palDraw(); palq.focus(); };
+  // Search takes everyday words. SAY adds what people call a job; SAME makes words that mean the same thing equal; FILL are
+  // words that say nothing about it. A tool that has every word comes first, then the ones that have most of them.
+  const SAY = {
+    'compress-pdf': 'too big email send attach', 'merge-pdf': 'together files one', 'images-to-pdf': 'scan pictures one file', 'sign-pdf': 'signature write contract agreement', 'fill-pdf-form': 'write type form fields',
+    'pdf-text': 'word docx copy edit', 'read-text': 'copy type out', 'convert-images': 'iphone heic open jpg png', 'compress-video': 'too big email send whatsapp', 'trim-video': 'shorten part', 'delete-pages': 'take out page', 'extract-pages': 'take out save one page',
+    'organize-pdf': 'move page order', 'split-pdf': 'separate page', 'add-password': 'lock protect file', 'remove-password': 'unlock open locked file', 'redact-image': 'hide cover black out blur name address number face', 'extract-audio': 'music sound song mp3', 'mute-video': 'no sound silent quiet',
+    'rotate-images': 'sideways upside down straighten', 'rotate-video': 'sideways upside down', 'rotate-pdf': 'sideways upside down', 'crop-images': 'passport square edges', 'resize-images': 'passport dimensions bigger', 'find-duplicates': 'double same copies photo', 'sort-documents': 'organize tidy folder mess',
+    'unzip': 'extract unpack', 'make-zip': 'folder email together', 'remove-metadata': 'location gps private', 'normalize-audio': 'too quiet louder', 'volume-audio': 'too quiet louder', 'compress-images': 'too big email send', 'explain-letter': 'understand government', 'read-aloud': 'speak listen bigger',
+  };
+  const SAME = [['small', 'smaller', 'shrink', 'compress', 'reduce', 'lighter'], ['join', 'combine', 'merge'], ['photo', 'picture', 'pic', 'image', 'jpg', 'jpeg'], ['video', 'movie', 'clip'], ['cut', 'trim', 'shorten'], ['delete', 'remove', 'erase'], ['rotate', 'flip', 'sideways'], ['redact', 'blur', 'hide', 'blackout'], ['duplicate', 'duplicates', 'double'], ['audio', 'sound'], ['music', 'song'], ['big', 'large', 'heavy', 'huge']];
+  const FILL = new Set('a an the my your our this that these to in into of off is are be too i how do does can cannot me it its for with without from on at by and or make making want need wont dont won don t s get put new please some have has not when up turn'.split(' '));
+  const canon = Object.fromEntries(SAME.flatMap(g => g.map(w => [w, g[0]])));
+  const words = s => s.toLowerCase().replace(/[’']/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(w => { const one = w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w; return canon[w] || canon[one] || one; });
+  const cache = new Map();
+  const fields = t => { let f = cache.get(t); if (!f) cache.set(t, f = [[5, words(t.name + ' ' + (plain(t)?.[0] || ''))], [3, words((plain(t)?.[1] || '') + ' ' + (t.kw || '') + ' ' + (SAY[t.id] || t.say || ''))], [1, words((t.d || '') + ' ' + (CATS.find(c => c[0] === t.cat)?.[1] || ''))]]); return f; };
+  // how well a tool fits: [share of the words it has, points]
+  const fit = (t, q) => {
+    let ws = [...new Set(words(q))]; const real = ws.filter(w => !FILL.has(w)); if (real.length) ws = real; if (real.length > 1 && ws.some(w => w !== 'file')) ws = ws.filter(w => w !== 'file');
+    if (!ws.length) return [1, 1];
+    const fs = fields(t), name = fs[0][1]; let has = 0, pts = 0;
+    for (const w of ws) { let best = 0; for (const [p, l] of fs) for (const x of l) { const v = x === w ? p : w.length > 1 && x.startsWith(w) ? p * .8 : w.length > 3 && x.includes(w) ? p * .3 : 0; if (v > best) best = v; } if (best) { has++; pts += best; } if (name[0]?.startsWith(w)) pts += 1; }
+    if (ws.length > 1 && [t.name, plain(t)?.[0] || ''].some(n => { const l = words(n), at = ws.map(w => l.indexOf(w)); return at.every((x, i) => x >= 0 && (!i || x > at[i - 1])); })) pts += 1;   // “picture to pdf” isn’t “pdf to picture”
+    const r = PRI.indexOf(t.id);   // between equals: the tools people use most, and code tools last
+    return [has / ws.length, pts * (t.cat === 'dev' && look !== 'all' ? .4 : 1) + (r < 0 ? 0 : .5 - r / 100) + (t.cat ? 0 : 2)];
+  };
+  const search = (list, q) => {
+    if (!q.trim()) return list;
+    const a = list.map(t => [t, ...fit(t, q)]).filter(x => x[1] >= .5).sort((x, y) => y[1] - x[1] || y[2] - x[2]), full = a.filter(x => x[1] === 1);
+    return (full.length ? full : a.slice(0, 6)).map(x => x[0]);
+  };
+  // pages people look for in the same box
+  const PLACES = () => [canList() && { id: 'saved', name: 'Saved files', say: 'where did my file go find lost downloads folder open recent' }, { id: 'choose', name: 'Add or remove tools', say: 'settings options preferences setup main window change' }, { id: 'choose', name: 'Bigger text and buttons', say: 'large print font letter size zoom see read easier settings' }, { id: 'all', name: 'All tools', say: 'help list everything what can it do' }].filter(Boolean);
+  let spots = [];
+  const palDraw = () => {
+    const q = palq.value.trim(); hits = search([...tools, ...(q ? spots : [])], q).slice(0, 12); sel = Math.min(sel, Math.max(0, hits.length - 1));
+    const also = t => { const p = plain(t); return spots.includes(t) ? 'Sheetring' : p && nameOf(t) !== p[0] ? p[0] : p?.[1] || CATS.find(c => c[0] === t.cat)[1]; };
+    pall.innerHTML = hits.length ? hits.map((t, i) => `<li class="${i === sel ? 'on' : ''}"><a href="#${t.id}">${E(nameOf(t))}<span>${E(also(t))}</span></a></li>`).join('') : '<li class="empty">Nothing found for that. Try one or two words, for example “small pdf” or “sign”. <a href="#all">See all tools</a></li>';
+  };
+  const palOpen = () => { spots = PLACES(); pal.hidden = false; palq.value = ''; sel = 0; palDraw(); palq.focus(); };
   const palClose = () => { pal.hidden = true; };
   palq.oninput = () => { sel = 0; palDraw(); };
   palq.onkeydown = e => { if (e.key === 'ArrowDown') { sel = Math.min(hits.length - 1, sel + 1); palDraw(); e.preventDefault(); } if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); palDraw(); e.preventDefault(); } if (e.key === 'Enter' && hits[sel]) { location.hash = hits[sel].id; palClose(); } if (e.key === 'Escape') palClose(); };
@@ -741,7 +792,7 @@
   const showRing = (items, x, y, o = {}) => {
     const fl = false, ring = ringFor(items), W = innerWidth, H = innerHeight, cur = !fl && view && byId[view];
     const fits = !fl && !!(dropTo && (!cur || cur.kind === 'text' || !cur.accept || !items.length || items.some(i => !i.type && !i.name) || items.every(i => accepts(cur, i))));
-    const here = o.hub || (fl ? 'Open Sheetring' : fits && cur ? (cur.kind === 'text' ? 'Open in ' : 'Add to ') + cur.name : 'Show all tools');
+    const here = o.hub || (fl ? 'Open Sheetring' : fits && cur ? (cur.kind === 'text' ? 'Open in ' : 'Add to ') + nameOf(cur) : 'Show all tools');
     const r1 = o.R ? RG.r1 : Math.round(Math.min(230, Math.max(175, Math.min(W, H) / 2.7))), r0 = o.R ? RG.r0 : 80;
     const small = !o.R && (W < 2 * r1 + 40 || H < 2 * r1 + 40);
     const cx = o.R ? x : Math.min(Math.max(x || W / 2, r1 + 16), W - r1 - 16), cy = o.R ? y : Math.min(Math.max(y || H / 2, r1 + 16), H - r1 - 16);
@@ -750,15 +801,15 @@
     cover.classList.toggle('list', small); cover.classList.toggle('dn', !small);
     if (small) {
       geo = null;
-      cover.innerHTML = hub + ring.map(t => `<div class="tgt" data-tool="${t.id}" ${picked ? 'role="button" tabindex="0"' : ''}>${E(t.name)}</div>`).join('');
+      cover.innerHTML = hub + ring.map(t => `<div class="tgt" data-tool="${t.id}" ${picked ? 'role="button" tabindex="0"' : ''}>${E(nameOf(t))}</div>`).join('');
       cover.hidden = false; return;
     }
     const n = ring.length, span = 2 * Math.PI / Math.max(n, 1), start = -Math.PI / 2 - span / 2, rm = (r0 + r1) / 2 + 4;
     geo = { cx, cy, r0, r1, n, span, start };
     const segs = ring.map((t, i) => {
       const a0 = start + i * span, am = a0 + span / 2, mx = cx + Math.cos(am) * rm, my = cy + Math.sin(am) * rm;
-      const lines = wrapName(t.name), lh = 17, bt = my - (28 + lines.length * lh) / 2;
-      return `<g class="tgt seg c-${t.cat}" data-tool="${t.id}" ${picked ? 'role="button" tabindex="0"' : ''} aria-label="${E(t.name)}" style="transform-origin:${cx}px ${cy}px;animation-delay:${i * 22}ms">` +
+      const lines = wrapName(nameOf(t)), lh = 17, bt = my - (28 + lines.length * lh) / 2;
+      return `<g class="tgt seg c-${t.cat}" data-tool="${t.id}" ${picked ? 'role="button" tabindex="0"' : ''} aria-label="${E(nameOf(t))}" style="transform-origin:${cx}px ${cy}px;animation-delay:${i * 22}ms">` +
         `<path d="${sector(cx, cy, a0, a0 + span, r0, r1, 12, 8)}"/>` +
         `<g class="si" transform="translate(${(mx - 11).toFixed(1)} ${bt.toFixed(1)}) scale(.917)">${ICON[t.cat] || ICON.files}</g>` +
         `<text x="${mx.toFixed(1)}" y="${(bt + 40).toFixed(1)}">${lines.map((l, k) => `<tspan x="${mx.toFixed(1)}" dy="${k ? lh : 0}">${E(l)}</tspan>`).join('')}</text></g>`;
