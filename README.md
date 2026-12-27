@@ -16,7 +16,7 @@ These are part of Sheetring Pro, which you can try before you pay. See [sheetrin
 
 There are two ways to run it:
 
-- **The Windows app.** Download the installer from [Releases](https://github.com/aliaihub/filebench/releases). It's about 3 MB, installs for your user only (no admin rights needed), includes the drag ring, and asks for no permissions. The installer isn't code-signed yet, so Windows may show *Windows protected your PC* the first time: click **More info**, then **Run anyway**.
+- **The Windows app.** Download the installer from [sheetring.com](https://sheetring.com/download). It's about 3 MB, installs for your user only (no admin rights needed), includes the drag ring, and asks for no permissions. The installer isn't code-signed yet, so Windows may show *Windows protected your PC* the first time: click **More info**, then **Run anyway**.
 - **Inside the Claude desktop app.** Sheetring is also a Claude artifact. Installed from the Claude desktop app, it gets its own window. Opened anywhere else, it shows an install page, with a link to use it in the browser.
 
 Both run the same free tools from the same code. The bookkeeping tools are only in the Windows app.

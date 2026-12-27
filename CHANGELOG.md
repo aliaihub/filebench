@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.4.0
+
+**A month of bookkeeping, on one page.** Drop in a client's bank statements and receipts together, answer what Sheetring isn't sure about, and save one spreadsheet. Everything stays on your computer.
+
+**New in Sheetring Pro:**
+
+- **Do a month's books.** Statements and receipts are sorted, read, given categories and matched on one page. The GST/HST return and the year-end package follow from the same work.
+- **Invoices.** Make PDF invoices with your logo and the right tax for the customer's province, and see who still has to pay.
+- **Monthly checklist** shows what's still missing for each client.
+- **Year-end package** gathers what the accountant needs into one folder.
+- **Mileage log** for business driving, by vehicle and year.
+- **Deadlines** puts every date from your documents in one list.
+- **Ask your files** finds an answer in folders you choose and shows the page it's on. Some questions need the optional AI, which runs on your computer.
+- **Back up client folders** to one file, with or without a password, and restore them. Restoring never replaces a file you have.
+
+**Better in Sheetring Pro:**
+
+- **Categories for Canadian shops** are filled in without AI. Names it doesn't know stay blank, and one button takes you to them.
+- **More Canadian bank layouts** are read, including some French ones. A statement that ended in April could lose its end date. That's fixed.
+- **Worn, faint and creased receipts** are read better, and a total it can't be sure of is marked for a look.
+- **A receipt can be split** between categories, with a private part.
+- Client files are now saved in the client's own **Reports** folder.
+
+**For everyone:**
+
+- **Word to PDF** is a new free tool. It doesn't need Word.
+- **Easier to start.** Sheetring asks what you do and lets you tick the tools you want. The list at the side shows only those. The rest are one click away, and you can change them at any time.
+- **Search understands everyday words**, and tools have plainer names.
+- **The wrong kind of file** now gets a note about what to do instead.
+- **Choose where saved files go.** Every place is listed under **Saved files**.
+- **Fill a form for me** leaves boxes about a joint holder, co-applicant or parent for you.
+
 ## 0.3.1
 
 **Receipts to Excel and Bank statements to Excel now handle hundreds of files at once.**
