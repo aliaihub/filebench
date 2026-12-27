@@ -3177,7 +3177,7 @@ dependencies = [
 
 [[package]]
 name = "sheetring"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -3193,6 +3193,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tokio",
+ "webview2-com",
  "windows",
 ]
 

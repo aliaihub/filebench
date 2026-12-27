@@ -27,6 +27,12 @@
     realpath: path => call('fs_realpath', { path }),
     // files in a folder, a few levels down: [{ path, name, size, modified }]
     list: (path, { depth = 2, exts = [] } = {}) => call('fs_list', { path, depth, exts }),
+    // for big jobs: every file in a folder, however deep; a file piece by piece; renaming without replacing anything
+    tree: path => call('fs_tree', { path }),
+    readPart: async (path, at, len) => new Uint8Array(await call('fs_read_part', { path, at, len })),
+    append: (path, data, last) => call('fs_append', data, { headers: { 'x-path': encodeURIComponent(path), ...(last && { 'x-last': '1' }) } }),
+    move: (from, to) => call('fs_move', { from, to }),
+    pickFolder: title => call('pick_folder', { title }),   // null when it's cancelled
   };
   const ua = navigator.userAgent;
   const desktop = {
@@ -43,6 +49,8 @@
     shell: { showItemInFolder: path => call('show_in_folder', { path }), open: path => call('open_saved', { path }) },
     // pictures the web view can't show, such as HEIC, opened by Windows: gives back a JPEG's bytes
     picture: async bytes => new Uint8Array(await call('picture_open', bytes)),
+    // what #paper holds, as a PDF's bytes; sizes in inches (see t-word.js)
+    pdf: async paper => new Uint8Array(await call('page_pdf', { paper })),
     // the window is an ordinary app window; these exist so the pages' checks pass
     window: { getOptions: async () => ({ applied: {} }), setOptions: async () => { } },
     app: { dock: { setIcon: async () => { } } },
@@ -72,6 +80,8 @@
       activate: key => call('licence_activate', { key }),
       remove: () => call('licence_remove'),
     },
+    // parts that some builds add (src-tauri/build.rs)
+    extra: (name, args = {}) => call('extra_call', { name, args }),
   };
   window.claude = { use: async cap => cap === 'desktop' ? desktop : null };
   window.FBDesktop = desktop;   // read when the tools load, so tools that need the app only appear here

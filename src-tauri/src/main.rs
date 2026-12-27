@@ -73,6 +73,8 @@ pub(crate) fn quiet(cmd: &mut Command) -> &mut Command {
 
 // ---------- files ----------
 
+mod files;
+
 #[tauri::command]
 fn home_dir() -> String {
     plain(home())
@@ -135,6 +137,15 @@ struct Entry {
     modified: u64,
 }
 
+impl Entry {
+    fn new(item: &fs::DirEntry, meta: &fs::Metadata) -> Self {
+        let modified = meta.modified().ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64).unwrap_or(0);
+        Entry { path: plain(item.path()), name: item.file_name().to_string_lossy().into_owned(), size: meta.len(), modified }
+    }
+}
+
 /// The files in a folder and the folders inside it, a few levels deep, so tools can find documents
 /// without a file picker. Hidden folders, program folders and very large trees are skipped.
 #[tauri::command]
@@ -164,10 +175,7 @@ fn fs_list(path: String, depth: Option<u32>, exts: Option<Vec<String>>) -> Resul
             if !exts.is_empty() && !exts.iter().any(|e| e == ext) {
                 continue;
             }
-            let modified = meta.modified().ok()
-                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                .map(|d| d.as_millis() as u64).unwrap_or(0);
-            out.push(Entry { path: plain(item.path()), name, size: meta.len(), modified });
+            out.push(Entry::new(&item, &meta));
             if out.len() >= MAX {
                 return Ok(out);
             }
@@ -193,14 +201,32 @@ fn show_in_folder(path: String) -> Result<(), String> {
     r.map(|_| ()).map_err(err)
 }
 
-/// Open a saved result in the program the person uses for it. Only files the app saved (Downloads\\Sheetring, or
-/// Downloads\\Filebench from before it was renamed), and only
+/// The folders people chose for their results, now or earlier (see `saving` in core.js).
+fn chosen_folders(text: &str) -> Vec<PathBuf> {
+    fn walk(v: &serde_json::Value, out: &mut Vec<PathBuf>) {
+        match v {
+            serde_json::Value::String(s) if Path::new(s).is_absolute() => out.push(PathBuf::from(s)),
+            serde_json::Value::Array(l) => l.iter().for_each(|v| walk(v, out)),
+            serde_json::Value::Object(o) => o.values().for_each(|v| walk(v, out)),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    if let Ok(v) = serde_json::from_str(text) {
+        walk(&v, &mut out);
+    }
+    out
+}
+
+/// Open a saved result in the program the person uses for it. Only files in the folders the app saves to (Downloads\\Sheetring,
+/// Downloads\\Filebench from before it was renamed, the client folders, and the ones people chose), and only
 /// documents, pictures, sound and video: never something that would run.
 #[tauri::command]
 fn open_saved(path: String) -> Result<(), String> {
     let p = plain(fs::canonicalize(expand(&path)).map_err(err)?);
-    let ours = ["Sheetring", "Filebench"].iter().filter_map(|n| fs::canonicalize(home().join("Downloads").join(n)).ok());
-    if !ours.map(plain).any(|root| can_open(&p, &root)) {
+    let mut ours = vec![home().join("Downloads/Sheetring"), home().join("Downloads/Filebench"), home().join("Sheetring Clients"), home().join("Filebench Clients")];
+    ours.extend(chosen_folders(&fs::read_to_string(ring_home().join("saving.json")).unwrap_or_default()));
+    if !ours.iter().filter_map(|p| fs::canonicalize(p).ok()).map(plain).any(|root| can_open(&p, &root)) {
         return Err("EPERM: this kind of file can only be shown in its folder".into());
     }
     #[cfg(windows)]
@@ -275,6 +301,7 @@ fn ring_uninstall() -> Result<(), String> {
 // ---------- reading text in pictures (on this computer) ----------
 
 mod ocr;
+mod print;
 
 /// The picture's bytes arrive as the raw request body; an optional language tag comes in x-lang.
 #[tauri::command]
@@ -313,6 +340,16 @@ mod ai;
 mod bridge;
 mod licence;
 mod mcp;
+
+/// Parts that some builds add from outside this repo (see build.rs). There are none here.
+mod extra {
+    include!(concat!(env!("OUT_DIR"), "/extra.rs"));
+}
+
+#[tauri::command]
+async fn extra_call(name: String, args: serde_json::Value) -> Result<serde_json::Value, String> {
+    extra::call(&name, args).await
+}
 
 /// Where Claude desktop keeps its settings: the usual place, and the one the Microsoft Store copy uses.
 fn claude_configs() -> Vec<PathBuf> {
@@ -487,6 +524,11 @@ fn main() {
             fs_mkdir,
             fs_rm,
             fs_realpath,
+            files::fs_tree,
+            files::fs_read_part,
+            files::fs_append,
+            files::fs_move,
+            files::pick_folder,
             show_in_folder,
             open_saved,
             picture_open,
@@ -496,6 +538,7 @@ fn main() {
             update_install,
             ocr_read,
             ocr_languages,
+            print::page_pdf,
             bridge::bridge_ready,
             bridge::bridge_reply,
             mcp_setup,
@@ -510,6 +553,7 @@ fn main() {
             licence::licence_status,
             licence::licence_activate,
             licence::licence_remove,
+            extra_call,
         ])
         .build(tauri::generate_context!())
         .expect("Sheetring couldn't start")
@@ -523,7 +567,15 @@ fn main() {
 
 #[cfg(test)]
 mod open_tests {
-    use super::can_open;
+    use super::{can_open, chosen_folders};
+
+    #[test]
+    fn reads_the_chosen_folders() {
+        let dir = std::env::temp_dir();
+        let text = serde_json::json!({ "main": dir, "before": { "main": [dir.join("x")], "other": ["relative", 3] } }).to_string();
+        assert_eq!(chosen_folders(&text), vec![dir.join("x"), dir.clone()]);
+        assert!(chosen_folders("damaged").is_empty());
+    }
 
     #[test]
     fn opens_only_saved_documents() {

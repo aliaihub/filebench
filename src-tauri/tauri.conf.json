@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Sheetring",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "identifier": "app.filebench.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -39,8 +39,8 @@
     "targets": ["nsis"],
     "createUpdaterArtifacts": true,
     "publisher": "aliaihub",
-    "shortDescription": "Private file tools that run on your own computer",
-    "longDescription": "Compress, convert, trim and crop video, audio, images and PDFs on your own computer. Nothing is uploaded.",
+    "shortDescription": "Bookkeeping and file tools that stay on your own computer",
+    "longDescription": "Turn bank statements and receipts into checked spreadsheets, and work with PDFs, photos, video and audio, on your own computer. Nothing is uploaded.",
     "copyright": "Copyright (c) 2026 aliaihub. MIT License.",
     "icon": [
       "icons/32x32.png",

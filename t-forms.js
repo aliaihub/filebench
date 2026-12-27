@@ -21,7 +21,7 @@
     { k: 'given_names', l: 'Given names', g: 'Name', ask: 'given names, first name (and middle names)', re: /(given|first|fore)\s*-?names?|pr[ée]noms?|nombres?\b/ },
     { k: 'middle_name', l: 'Middle name', g: 'Name', ask: 'middle name only', re: /middle\s*name|second name/ },
     { k: 'full_name', l: 'Full name', g: 'Name', ask: 'full name in one box', re: /^(your |full |applicant'?s? |legal )?name\b(?!.*(employer|company|school|bank|street|parent|spouse|father|mother|contact))|name of (the )?applicant|print name|nom complet/ },
-    { k: 'place_of_birth', l: 'City of birth', g: 'Birth', ask: 'city or town of birth', re: /(place|city|town) of birth|lieu de naissance|birth ?place|where .*born|born in\b/ },
+    { k: 'place_of_birth', l: 'City of birth', g: 'Birth', ask: 'city or town of birth', re: /(place|city|town) of birth|birth (town|city)|lieu de naissance|birth ?place|where .*born|born in\b/ },
     { k: 'country_of_birth', l: 'Country of birth', g: 'Birth', ask: 'country of birth', re: /country of birth|pays de naissance/ },
     { k: 'date_of_birth', l: 'Date of birth', g: 'Birth', d: true, ask: 'date of birth', re: /date of birth|birth\s*date|\bdob\b|d\.o\.b|date de naissance|fecha de nacimiento|born on/ },
     { k: 'sex', l: 'Sex', g: 'Birth', ask: 'sex or gender', re: /\bsex\b|gender|sexe/ },
@@ -220,7 +220,7 @@
   // boxes never filled from your details, whatever matched them: someone else's, another name of yours, a signature
   const NEVER = /signature|sign here|^signed|^date( signed| of signing)?$|today'?s date|other than|maiden|previous|former|alias|also known|nickname|birth name/;
   const allowed = (label, key) => { const s = label.toLowerCase().replace(/[’']/g, "'"); return !NEVER.test(s) && (key.startsWith('employer') || !OTHER.test(s)); };
-  const OTHER = /spouse|partner|husband|wife|father|mother|parent|child|son\b|daughter|guardian|employer|emergency|contact person|reference|witness|sponsor|conjoint|p[èe]re|m[èe]re|enfant/;
+  const OTHER = /spouse|partner|husband|wife|father|mother|parent|child|son\b|daughter|guardian|employer|emergency|contact person|reference|witness|sponsor|conjoint|p[èe]re|m[èe]re|enfant|\bjoint\b|co-?(applicant|signer|borrower)|\b(mum|mom|dad|madre|padre|hij[oa]s?|espos[oa]|c[óo]nyuge)\b/;
   // which detail a label asks for, by the rules; null when the rules can't tell
   function byRule(label) {
     const s = label.toLowerCase().replace(/[’']/g, "'");

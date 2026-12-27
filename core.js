@@ -57,11 +57,11 @@ window.FB = (() => {
     items.forEach((i, k) => z.file(names[k], i.blob));
     return z.generateAsync({ type: 'blob' });
   }
-  // In the installed desktop app with full access, results go straight into Downloads\Sheetring.
+  // In the installed desktop app with full access, results go straight into Downloads\Sheetring, or the folder people chose.
   let desk = null;
   const deskSave = async () => { try { return !!desk?.fs && (await desk.permissions.state('full-access')) === 'granted'; } catch { return false; } };
   // A result name can come from inside a ZIP, so treat it as untrusted: keep its folders, but drop empty, '.' and
-  // '..' parts and characters Windows can't use, so the file always lands inside Downloads\Sheetring.
+  // '..' parts and characters Windows can't use, so the file always lands inside its folder.
   function safeRel(name) {
     const parts = String(name).split(/[\\/]+/)
       .map(p => p.replace(/[\x00-\x1f<>:"|?*]/g, '_').replace(/[. ]+$/, '').trim())
@@ -69,16 +69,32 @@ window.FB = (() => {
       .map(p => /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(p) ? '_' + p : p);
     return parts.length ? parts.join('/') : 'file';
   }
-  async function saveToDisk(name, blob) {
-    const root = '~/Downloads/Sheetring', rel = safeRel(name), cut = rel.lastIndexOf('/');
+  // Where results go. People can choose other folders on the Saved files page; they're kept in ~/.filebench/saving.json, with the
+  // earlier ones, so what was saved there is still listed. A tool can add a kind of its own: { id, name, normal, pick(path), shown(path), roots(paths) }
+  const trim = p => p.replace(/[\\/]+$/, ''), disk = () => desk?.fs || window.FBDesktop.fs, saving = {
+    file: '~/.filebench/saving.json',
+    async read() { try { const o = JSON.parse(await disk().readFile(this.file, 'utf8')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } },
+    async chosen(id) { const p = (await this.read())[id]; return typeof p === 'string' && p ? trim(p) : null; },
+    async all(id) { const o = await this.read(), l = o.before?.[id]; return [...new Set([o[id], ...(Array.isArray(l) ? l : [])].filter(p => typeof p === 'string' && p).map(trim))]; },
+    async choose(id, path) {   // null: back to the normal place
+      const o = await this.read(), old = await this.all(id); if (path) o[id] = path; else delete o[id];
+      o.before = { ...o.before, [id]: old.filter(p => p !== (path && trim(path))) }; await disk().mkdir('~/.filebench', { recursive: true }); await disk().writeFile(this.file, JSON.stringify(o));
+    },
+    main: async () => await saving.chosen('main') || '~/Downloads/Sheetring',
+    // the folder a path is in, the way people know it: Downloads\Sheetring
+    where(path) { const dir = path.replace(/\//g, '\\').replace(/\\[^\\]*$/, ''), h = home && home.toLowerCase() + '\\'; return dir.startsWith('~\\') ? dir.slice(2) : h && dir.toLowerCase().startsWith(h) ? dir.slice(h.length) : dir; },
+    kinds: [{ id: 'main', name: 'Files', normal: 'Downloads\\Sheetring', pick: p => /[\\/]Sheetring$/i.test(trim(p)) ? trim(p) : trim(p) + '\\Sheetring', shown: p => p, roots: async more => ['~/Downloads/Sheetring', '~/Downloads/Filebench', ...more].map(dir => ({ dir })) }],   // Downloads\Filebench holds what was saved before the app was renamed
+  };
+  let home = '';
+  async function saveToDisk(name, blob, root) {
+    const rel = safeRel(name), cut = rel.lastIndexOf('/');
     const dir = cut < 0 ? root : root + '/' + rel.slice(0, cut), leaf = rel.slice(cut + 1);
     await desk.fs.mkdir(dir, { recursive: true });
     const e = ext(leaf) ? '.' + ext(leaf) : '';
     let n = leaf, i = 1; while (await desk.fs.exists(dir + '/' + n)) n = (e ? base(leaf) : leaf) + ' (' + (++i) + ')' + e;
     await desk.fs.writeFile(dir + '/' + n, new Uint8Array(await blob.arrayBuffer()));
-    const shown = (cut < 0 ? '' : rel.slice(0, cut) + '/') + n;
     const full = await desk.fs.realpath(dir + '/' + n).catch(() => null);
-    toast('Saved ' + shown + ' to Downloads\\Sheetring', full && (desk.shell.open ? { label: 'Open', fn: () => openSaved(full) } : { label: 'Show in folder', fn: () => desk.shell.showItemInFolder(full).catch(() => {}) }));
+    toast('Saved ' + n + ' to ' + saving.where(full || dir + '/' + n), full && (desk.shell.open ? { label: 'Open', fn: () => openSaved(full) } : { label: 'Show in folder', fn: () => desk.shell.showItemInFolder(full).catch(() => {}) }));
     return full;
   }
   // open a saved file in its own program, or show it in its folder when it's a kind that can't be opened from here
@@ -86,11 +102,15 @@ window.FB = (() => {
   // a line that stays on the screen after saving, for tools that end in one file
   function savedNote(el, path) {
     if (!path || !desk?.shell) return; el.hidden = false; el.className = 'savednote'; el.setAttribute('role', 'status');
-    el.innerHTML = `<span><b>Saved.</b> ${esc(path.split(/[\\/]/).pop())} is in Downloads\\Sheetring.</span> <button class="btn" type="button">Open</button><button class="btn" type="button">Show in folder</button>`;
+    el.innerHTML = `<span><b>Saved.</b> ${esc(path.split(/[\\/]/).pop())} is in ${esc(saving.where(path))}.</span> <button class="btn" type="button">Open</button><button class="btn" type="button">Show in folder</button>`;
     const [o, s] = el.querySelectorAll('button'); o.onclick = () => openSaved(path); s.onclick = () => desk.shell.showItemInFolder(path).catch(() => {});
   }
-  async function save(name, blob) {
-    if (await deskSave()) { try { return await saveToDisk(name, blob); } catch (e) { toast('Could not save to Downloads: ' + e.message.replace(/^[A-Z]+: /, '')); return; } }
+  // into: a folder of its own for this file. Without it, the file goes where people keep their results
+  async function save(name, blob, into) {
+    if (await deskSave()) {
+      let root = into; try { root ||= await saving.main(); return await saveToDisk(name, blob, root); }
+      catch (e) { toast(`Could not save to ${saving.where(root + '/x')}: ${e.code === 'ENOENT' || /^ENOENT/.test(e.message) ? 'the folder isn’t there. If it’s on a drive, plug it in, or choose another folder under Saved files.' : e.message.replace(/^[A-Z]+: /, '')}`); return; }
+    }
     if (!OK.has(ext(name))) { blob = await zipOf([{ name, blob }]); name += '.zip'; }
     if (dl) {
       try { await dl.save({ filename: name, data: blob }); toast('Saved ' + name); }
@@ -471,5 +491,5 @@ window.FB = (() => {
     return out;
   }
 
-  return { tools, add: t => tools.push(t), setDesktop: d => { desk = d; }, lib, esc, size, base, ext, rename, num, readText, unique, stereo, save, openSaved, savedNote, copy, zipOf, toast, bitmap, canvas, toBlob, fmtOf, gif, ac, decodeAudio, concatAudio, resample: resampleSync, mp3, audioOut, offline, vinput, convert, vinfo, render, parseTime, fmtTime, ratioOf, cropRect, pdflib, pdfjs, loadPdf, openPdf, WINANSI, loadForm, XFA_ONLY, renderPages, ranges };
+  return { tools, add: t => tools.push(t), setDesktop: d => { desk = d; d?.os?.homedir?.().then(h => { home = h; }).catch(() => { }); }, saving, lib, esc, size, base, ext, rename, num, readText, unique, stereo, save, openSaved, savedNote, copy, zipOf, toast, bitmap, canvas, toBlob, fmtOf, gif, ac, decodeAudio, concatAudio, resample: resampleSync, mp3, audioOut, offline, vinput, convert, vinfo, render, parseTime, fmtTime, ratioOf, cropRect, pdflib, pdfjs, loadPdf, openPdf, WINANSI, loadForm, XFA_ONLY, renderPages, ranges };
 })();

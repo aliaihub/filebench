@@ -207,7 +207,7 @@ body.ghost #shelf{display:none}
 /* ---------- category colour and icon ---------- */
 .ico{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;color:#fff;background:var(--cc,#3d4852)}
 .ico svg{width:20px;height:20px}
-.c-video{--cc:#e8251a}.c-audio{--cc:#7a4dd8}.c-image{--cc:#0f8a5f}.c-pdf{--cc:#c2410c}.c-text{--cc:#1c6dd0}.c-dev{--cc:#3d4852}.c-files{--cc:#a16207}.c-recipe{--cc:light-dark(#0b0c0d,#4a535b)}
+.c-video{--cc:#e8251a}.c-audio{--cc:#7a4dd8}.c-image{--cc:#0f8a5f}.c-pdf{--cc:#c2410c}.c-text{--cc:#1c6dd0}.c-dev{--cc:#3d4852}.c-files{--cc:#a16207}.c-books{--cc:#0e7490}.c-recipe{--cc:light-dark(#0b0c0d,#4a535b)}
 .cat h2 .ico,.recs h2 .ico{width:30px;height:30px;align-self:center}
 .th .ico{width:44px;height:44px;border-radius:11px;margin-top:-2px}.th .ico svg{width:24px;height:24px}
 .th .btn{flex:none}
@@ -286,6 +286,10 @@ body.ghost #shelf{display:none}
 
 /* ---------- results ---------- */
 .win{display:flex;flex-direction:column;gap:2px;margin-bottom:12px;padding:16px 18px;border-radius:12px;background:var(--ok);color:#fff;animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+.win .btn{align-self:flex-start;margin-top:10px;background:#fff;color:#0b0c0e;border-color:#fff}
+.note.wrong{flex-direction:column;align-items:flex-start;margin:12px 0 0}
+.out .pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin-top:12px}.out .pages canvas{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:4px}.out .pages p{margin:0;align-self:center}.out .check{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}.out .check ul{margin:6px 0 0;padding-left:20px}
+.out .row.after{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}.out .row.after .n{font-weight:400}
 .win.plain{background:var(--ink);color:var(--bg)}
 .win b{font:700 30px/1.1 "Inter Tight",sans-serif}.win span{font-size:14px;opacity:.9}
 @keyframes pop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
@@ -375,10 +379,21 @@ body.ghost #shelf{display:none}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;flex:none}
 button.link{background:none;border:0;padding:8px 0;color:var(--redink);font-size:14px;text-decoration:underline}
 .hero.mine{align-items:start}.hero.mine .drop{min-height:300px}
-.hero.mine .task span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.task.first{grid-column:1/-1;grid-template-columns:auto minmax(0,1fr) auto;column-gap:18px;padding:20px 22px;border:2px solid var(--ink)}.task.first b{font-size:22px}.task.first span{font-size:15px}.task.first .btn{grid-column:3;grid-row:1/3;font-style:normal;display:inline-flex;align-items:center}
+@media(max-width:520px){.task.first{grid-template-columns:auto minmax(0,1fr)}.task.first .btn{grid-column:1/-1;grid-row:auto;margin-top:12px;justify-content:center}}
+.tmore{margin-top:14px}.tmore summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;text-decoration:underline;text-underline-offset:3px}.tick .tick,.tmore .tick label:has(input:not(:checked)) span,.tmore .tick label:has(input:not(:checked)) .ico{opacity:1}
+.hero.mine .task:not(.first) span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .morerow{margin-top:28px}
 .ask{max-width:860px;padding:4vh 0 0}.ask h1{font-size:clamp(30px,4.4vw,46px);margin-bottom:12px}
-.ask .task{min-height:84px;padding:14px 16px}.ask .task b{font-size:18px}.ask .task span{font-size:15px}
+.ask .task.first{width:100%;padding:24px 26px}.ask h2{font-size:18px;margin:30px 0 12px}
+.ask .task:not(.first){min-height:84px;padding:14px 16px}.ask .task b{font-size:18px}.ask .task span{font-size:15px}.ask .task.first b{font-size:26px}.ask .task.first span{font-size:16px}
+.asking .shell{grid-template-columns:minmax(0,1fr)}.asking .side,.asking .icon{display:none}.asking .ask{margin:0 auto}
+.side hr{border:0;border-top:1px solid var(--line);margin:14px 10px}
+.tick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+.tick label{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 4px;border-bottom:1px solid var(--line);cursor:pointer}.tick label:hover{background:var(--panel)}
+.tick input{width:20px;height:20px;flex:none;accent-color:var(--ink)}.tick b{display:block;line-height:1.25}.tick small{color:var(--mut);font-size:14px}.tick label:has(input:not(:checked)) span,.tick label:has(input:not(:checked)) .ico{opacity:.55}
+.also{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:22px 0}.also[hidden]{display:none}.ask .go{display:flex;gap:10px;margin:22px 0 0}.ask .go .pri{min-width:140px}.ask h1:focus{outline:none}
+@media(max-width:700px){.tick{grid-template-columns:minmax(0,1fr)}}
 .now{margin-bottom:28px}.now ol{list-style:none;margin:0 0 20px;padding:0;max-width:560px}
 .now li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.now li b{flex:1;font-weight:600}
 .now li button{width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:none}.now li button:disabled{opacity:.3;cursor:default}
@@ -410,6 +425,9 @@ button.link{background:none;border:0;padding:8px 0;color:var(--redink);font-size
 @media(max-width:700px){.star .sl{display:none}.note{flex-direction:column;align-items:flex-start}}
 
 /* saved files */
+.splace{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.splace div{flex:1 1 260px;min-width:0}
+.splace .hint{display:block;overflow-wrap:anywhere}
 .slist{list-style:none;margin:0 0 20px;padding:0}
 .slist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 16px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .sname{background:none;border:0;padding:6px 0;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;overflow-wrap:anywhere}

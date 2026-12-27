@@ -80,8 +80,8 @@
     const clean = s => String(s).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1'), stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sheetring//Letters//EN', 'CALSCALE:GREGORIAN'];
     for (const [i, o] of list.entries()) {
       const d = o.date.replaceAll('-', ''), next = plus(o.date, 1).replaceAll('-', ''), timed = o.time && o.kind === 'meet', h = timed && +o.time.slice(0, 2), sum = `${o.title}${from ? ': ' + from : ''}`;
-      lines.push('BEGIN:VEVENT', `UID:${stamp}-${i}-${Math.random().toString(36).slice(2, 10)}@sheetring`, `DTSTAMP:${stamp}`, ...(timed ? [`DTSTART:${d}T${o.time.replace(':', '')}00`, h < 23 ? `DTEND:${d}T${pad(h + 1)}${o.time.slice(3)}00` : `DTEND:${d}T235900`] : [`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${next}`]), `SUMMARY:${clean(sum)}`, `DESCRIPTION:${clean(`The letter says: “${o.words}”${o.time && !timed ? `\nTime: ${o.time}` : ''}`)}`);
-      for (const [t, say] of timed ? [['-P1D', 'Tomorrow'], ['-PT2H', 'In 2 hours']] : [['-P7D', 'In a week'], ['-P1D', 'Tomorrow']]) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean(say + ': ' + sum)}`, `TRIGGER:${t}`, 'END:VALARM');
+      lines.push('BEGIN:VEVENT', `UID:${stamp}-${i}-${Math.random().toString(36).slice(2, 10)}@sheetring`, `DTSTAMP:${stamp}`, ...(timed ? [`DTSTART:${d}T${o.time.replace(':', '')}00`, h < 23 ? `DTEND:${d}T${pad(h + 1)}${o.time.slice(3)}00` : `DTEND:${d}T235900`] : [`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${next}`]), `SUMMARY:${clean(sum)}`, `DESCRIPTION:${clean([o.words && `The letter says: “${o.words}”`, o.time && !timed && `Time: ${o.time}`].filter(Boolean).join('\n'))}`, ...(o.rule ? [`RRULE:${o.rule}`] : []));
+      for (const [t, say] of timed ? [['-P1D', 'Tomorrow'], ['-PT2H', 'In 2 hours']] : [...(o.early ? [[`-P${o.early}D`, 'Coming up']] : []), ['-P7D', 'In a week'], ['-P1D', 'Tomorrow']]) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${clean(say + ': ' + sum)}`, `TRIGGER:${t}`, 'END:VALARM');
       lines.push('END:VEVENT');
     }
     const enc = new TextEncoder(), fold = l => { const out = []; let cur = '', n = 0; for (const ch of l) { const k = enc.encode(ch).length; if (n + k > 73) { out.push(cur); cur = ' '; n = 1; } cur += ch; n += k; } return [...out, cur].join('\r\n'); };
@@ -151,7 +151,7 @@
     kw: 'read aloud speak voice listen large print dates deadline calendar eyesight blind letter tts', accept: 'image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.heic,application/pdf,.pdf,text/plain,.txt',
     async run(f, o, p) {
       const txt = /\.txt$/i.test(f.name) || f.type === 'text/plain', text = (txt ? await F.readText(f) : /\.pdf$/i.test(f.name) || f.type === 'application/pdf' ? (await F.docs.pdfText(f, { pages: 40, progress: p })).pages.join('\n\n') : await F.docs.textOf(f)).replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-      if (text.length < 3) throw new Error('No words found in it. If it’s a photo, try a sharper, straighter one.'); return { name: F.rename(f.name, 'txt', 'text'), blob: new Blob([text], { type: 'text/plain' }), copy: text, show: li => view(li, { show: text, name: f.name }) };
+      if (text.length < 3) throw new Error('No words found in it. If it’s a photo, try a sharper, straighter one.'); return { name: F.rename(f.name, 'txt', 'text'), blob: new Blob([text], { type: 'text/plain' }), copy: text, first: 'Keep its words as a text file', show: li => view(li, { show: text, name: f.name }) };
     },
   });
 }
